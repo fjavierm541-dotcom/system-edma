@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class AulaVirtual extends Model
+{
+    protected $table = 'aulas_virtuales';
+
+    protected $fillable = [
+        'grupo_id',
+        'descripcion',
+        'estado',
+        'activada_at',
+        'cerrada_at',
+        'acceso_estudiantes_hasta',
+        'archivada_at',
+    ];
+
+    protected $casts = [
+        'activada_at' => 'datetime',
+        'cerrada_at' => 'datetime',
+        'acceso_estudiantes_hasta' => 'datetime',
+        'archivada_at' => 'datetime',
+    ];
+
+    public function grupo(): BelongsTo
+    {
+        return $this->belongsTo(Grupo::class, 'grupo_id');
+    }
+
+    public function secciones(): HasMany
+    {
+        return $this->hasMany(AulaSeccion::class, 'aula_virtual_id');
+    }
+}

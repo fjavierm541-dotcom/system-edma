@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Grupo extends Model
@@ -57,6 +58,11 @@ class Grupo extends Model
             PeriodoAcademico::class,
             'periodo_academico_id'
         );
+    }
+
+    public function aulaVirtual(): HasOne
+    {
+        return $this->hasOne(AulaVirtual::class, 'grupo_id');
     }
 
     public function horarios(): HasMany

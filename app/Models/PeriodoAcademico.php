@@ -24,6 +24,7 @@ class PeriodoAcademico extends Model
         'fecha_fin_matricula',
         'calificaciones_desde',
         'calificaciones_hasta',
+        'dias_acceso_post_cierre',
         'estado',
         'observaciones',
     ];
@@ -35,6 +36,7 @@ class PeriodoAcademico extends Model
         'fecha_fin_matricula' => 'date',
         'calificaciones_desde' => 'datetime',
         'calificaciones_hasta' => 'datetime',
+        'dias_acceso_post_cierre' => 'integer',
     ];
 
     /*

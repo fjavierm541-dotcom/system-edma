@@ -30,3 +30,7 @@ Esta es la síntesis de decisiones del Campus aprobadas en las conversaciones de
 
 ## Nota de documentación (no es cambio de alcance)
 La enumeración exacta del diccionario da 17 columnas en aula_evaluaciones y 12 en aula_pregunta_versiones, no 16 y 11 como se escribió en el recuento anterior. Con entrega_archivo y revision_respuesta, E tiene 144 columnas, no 142. Totales: 417 columnas en 42 nuevas tablas (más una en período existente), 90 FK nuevas. No se agregó ningún campo por corregir este conteo. Los tamaños de texto/fechas no especificados en los primeros borradores se concretaron en el diccionario coherentemente; los nombres de índices se proponen como alias cortos, con índices de cobertura FK y los compuestos acordados. Revisar diferencias con repo real antes de aplicar. No convertir supuestos de documentación en decisión funcional.
+
+## 17 de diciembre de 2026 — redondeo de la calificación final oficial
+
+- Al registrar la calificación final oficial, Laravel debe redondear al entero más próximo con `round($nota, 0, PHP_ROUND_HALF_UP)` (80.49 → 80 y 80.50 → 81). Se conserva `calificaciones_finales.nota_final` como `DECIMAL(5,2)` y cada actividad del Campus conserva su precisión. La actualización del módulo oficial queda pendiente.

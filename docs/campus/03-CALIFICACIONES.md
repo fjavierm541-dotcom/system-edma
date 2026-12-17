@@ -4,6 +4,8 @@ Estado: diseño aprobado al 17-12-2026; implementación y pruebas pendientes. 5 
 
 Libro común de notas, una fila por actividad/matrícula. Puntos acumulables en bloques opcionales (parciales) o sin bloque; docente puede usar 100 puntos en una única actividad o varios parciales de 100. No ponderaciones automáticas ni indicador global de rendimiento del Campus. Reporte descargable: estudiantes, actividades, puntos máximos y notas vigentes corregidas; resultado por parcial = suma de puntos obtenidos / suma de máximos aplicables ×100; excluir exoneradas también del denominador; pendientes no cero y resultado provisional. Promedio general de parciales completos cuando corresponda; si hay un solo esquema, resultado único. Si mezcla parciales y actividades sin bloque, presentar sin parcial por separado, no inventar ponderación global. Calificación oficial independiente y registrada por docente según regla institucional (entero 0–100); no modificar automáticamente calificaciones_finales aunque tenga DECIMAL(5,2). Publicación individual/masiva controlada: solo titular consulta propia nota publicada; correcciones publicadas explícitas y auditadas. Archivo de feedback opcional (texto/documento/audio).
 
+Al registrar la nota final oficial, Laravel debe aplicar `round($nota, 0, PHP_ROUND_HALF_UP)` (80.49 → 80 y 80.50 → 81). Se conserva `calificaciones_finales.nota_final` como `DECIMAL(5,2)` y la precisión de las notas de cada actividad del Campus.
+
 ## Diccionario y relaciones
 
 ### 10. `aula_bloques_calificacion`
