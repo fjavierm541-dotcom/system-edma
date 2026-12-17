@@ -1,0 +1,5040 @@
+{
+  "version": "2026-12-17-r1",
+  "scope": "Campus EDMA; propuesta aprobada, no aplicada",
+  "existing_table_count": 40,
+  "existing_foreign_keys": 64,
+  "server_version_in_dump": "8.0.30",
+  "new_table_count": 42,
+  "new_table_column_count": 417,
+  "new_table_foreign_key_count": 90,
+  "alter_existing": {
+    "migration_order": 1,
+    "table": "periodos_academicos",
+    "column": {
+      "name": "dias_acceso_post_cierre",
+      "type": "SMALLINT UNSIGNED",
+      "nullable": false,
+      "default": "30"
+    }
+  },
+  "tables": [
+    {
+      "block": "A",
+      "name": "aulas_virtuales",
+      "migration_order": 2,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "grupo_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "descripcion",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "estado",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "preparacion",
+          "notes": ""
+        },
+        {
+          "name": "activada_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "cerrada_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "acceso_estudiantes_hasta",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "archivada_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c01_01",
+          "column": "grupo_id",
+          "table": "grupos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c01_01",
+          "columns": [
+            "grupo_id"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c01_01",
+          "columns": [
+            "estado",
+            "acceso_estudiantes_hasta"
+          ]
+        }
+      ],
+      "rules": "Estados: preparacion, activa, cerrada, archivada. Una por grupo, creada automáticamente tras cierre de matrícula si existe matrícula activa; gestión temprana por Administración. Transiciones por servicio/scheduler idempotente. Las fechas registran los hitos reales; acceso_estudiantes_hasta se fija al cierre según dias_acceso_post_cierre del período. No retroceder estados de forma ordinaria. No acceso estudiantil durante preparación ni archivo.",
+      "model": "AulaVirtual"
+    },
+    {
+      "block": "A",
+      "name": "aula_secciones",
+      "migration_order": 3,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_virtual_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "titulo",
+          "type": "VARCHAR(150)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "descripcion",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "orden",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "estado",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "borrador",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c02_01",
+          "column": "aula_virtual_id",
+          "table": "aulas_virtuales",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        {
+          "name": "ix_c02_01",
+          "columns": [
+            "aula_virtual_id",
+            "orden"
+          ]
+        }
+      ],
+      "rules": "Estados borrador/publicada; sección inicial Información general, publicada, con acceso condicionado al aula. Orden positivo; reordenar transaccionalmente. Sin secciones anidadas. No retirar físicamente una sección que contenga cualquier registro histórico.",
+      "model": "AulaSeccion"
+    },
+    {
+      "block": "A",
+      "name": "aula_contenidos",
+      "migration_order": 4,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_seccion_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "tipo",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "titulo",
+          "type": "VARCHAR(200)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "descripcion",
+          "type": "LONGTEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "orden",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "estado",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "borrador",
+          "notes": ""
+        },
+        {
+          "name": "creado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "publicado_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "deleted_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "SoftDeletes"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c03_01",
+          "column": "aula_seccion_id",
+          "table": "aula_secciones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c03_02",
+          "column": "creado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        {
+          "name": "ix_c03_01",
+          "columns": [
+            "aula_seccion_id",
+            "orden"
+          ]
+        },
+        {
+          "name": "ix_c03_02",
+          "columns": [
+            "aula_seccion_id",
+            "estado"
+          ]
+        },
+        {
+          "name": "ix_fk_c03_02",
+          "columns": [
+            "creado_por"
+          ]
+        }
+      ],
+      "rules": "Tipos material/tarea/evaluacion/foro/actividad_manual; estado borrador/publicado. Validar tipo y subtipo correspondiente antes de publicar; publicación y visibilidad condicionadas a sección y aula. No duplicar título/descripcion en subtipos. Soft delete conserva referencias. Orden positivo.",
+      "model": "AulaContenido"
+    },
+    {
+      "block": "B",
+      "name": "aula_archivos",
+      "migration_order": 5,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "disco",
+          "type": "VARCHAR(50)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "ruta_archivo",
+          "type": "VARCHAR(500)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "nombre_original",
+          "type": "VARCHAR(255)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "extension",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "mime_type",
+          "type": "VARCHAR(100)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "tamano_bytes",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "sha256",
+          "type": "CHAR(64)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "estado",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "pendiente",
+          "notes": ""
+        },
+        {
+          "name": "subido_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c04_01",
+          "column": "subido_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c04_01",
+          "columns": [
+            "disco",
+            "ruta_archivo"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c04_01",
+          "columns": [
+            "estado"
+          ]
+        },
+        {
+          "name": "ix_c04_02",
+          "columns": [
+            "sha256"
+          ]
+        },
+        {
+          "name": "ix_fk_c04_01",
+          "columns": [
+            "subido_por"
+          ]
+        }
+      ],
+      "rules": "Estado pendiente/disponible/rechazado. Solo disponible puede vincularse a material o evidencia confirmada. Ruta única e inmutable por disco. No blobs. Validar y almacenar de forma privada, no exponer rutas, no confiar en nombre/MIME cliente. SHA-256 opcional; no unicidad global ni deduplicación que revele archivos ajenos. Limpieza segura de huérfanos considerando todas las referencias, incluidos históricos.",
+      "model": "AulaArchivo"
+    },
+    {
+      "block": "B",
+      "name": "aula_materiales",
+      "migration_order": 6,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_contenido_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "tipo_recurso",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "archivo_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "url_externa",
+          "type": "VARCHAR(2048)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "contenido_texto",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c05_01",
+          "column": "aula_contenido_id",
+          "table": "aula_contenidos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c05_02",
+          "column": "archivo_id",
+          "table": "aula_archivos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c05_01",
+          "columns": [
+            "aula_contenido_id"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_fk_c05_02",
+          "columns": [
+            "archivo_id"
+          ]
+        }
+      ],
+      "rules": "Tipo documento/imagen/audio/video/enlace/texto. Exactamente una fuente apropiada (archivo para los cuatro tipos multimedia, URL para enlace, texto para texto). Validar por servicio y CHECK locales compatibles; contenido tipo material.",
+      "model": "AulaMaterial"
+    },
+    {
+      "block": "B",
+      "name": "aula_archivos_vinculos",
+      "migration_order": 7,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_contenido_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "archivo_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "titulo_visible",
+          "type": "VARCHAR(255)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "orden",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c06_01",
+          "column": "aula_contenido_id",
+          "table": "aula_contenidos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c06_02",
+          "column": "archivo_id",
+          "table": "aula_archivos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c06_01",
+          "columns": [
+            "aula_contenido_id",
+            "archivo_id"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c06_01",
+          "columns": [
+            "aula_contenido_id",
+            "orden"
+          ]
+        },
+        {
+          "name": "ix_fk_c06_02",
+          "columns": [
+            "archivo_id"
+          ]
+        }
+      ],
+      "rules": "Referencias de archivos adicionales en instrucciones/contenidos. Orden positivo. No sustituir bytes de archivo compartido; copia de contenido solamente enlaza recursos docentes autorizados.",
+      "model": "AulaArchivoVinculo"
+    },
+    {
+      "block": "B",
+      "name": "aula_anuncios",
+      "migration_order": 8,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_virtual_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "titulo",
+          "type": "VARCHAR(200)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "contenido",
+          "type": "LONGTEXT",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "creado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "publicado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "estado",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "borrador",
+          "notes": ""
+        },
+        {
+          "name": "fijado",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "FALSE",
+          "notes": ""
+        },
+        {
+          "name": "publicar_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "publicado_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "deleted_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "SoftDeletes"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c07_01",
+          "column": "aula_virtual_id",
+          "table": "aulas_virtuales",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c07_02",
+          "column": "creado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c07_03",
+          "column": "publicado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        {
+          "name": "ix_c07_01",
+          "columns": [
+            "aula_virtual_id",
+            "estado",
+            "publicado_at"
+          ]
+        },
+        {
+          "name": "ix_c07_02",
+          "columns": [
+            "estado",
+            "publicar_at"
+          ]
+        },
+        {
+          "name": "ix_fk_c07_02",
+          "columns": [
+            "creado_por"
+          ]
+        },
+        {
+          "name": "ix_fk_c07_03",
+          "columns": [
+            "publicado_por"
+          ]
+        }
+      ],
+      "rules": "Estados borrador/programado/publicado. En programado exigir publicar_at; publicación programada idempotente y registro de autor/fecha (si programada, atribuir al usuario autorizante). Fijado ordena primero; solo acceso autorizado. Sin comentarios ni confirmaciones de lectura. Soft delete.",
+      "model": "AulaAnuncio"
+    },
+    {
+      "block": "B",
+      "name": "aula_anuncio_archivos",
+      "migration_order": 9,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_anuncio_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "archivo_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "titulo_visible",
+          "type": "VARCHAR(255)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "orden",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c08_01",
+          "column": "aula_anuncio_id",
+          "table": "aula_anuncios",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c08_02",
+          "column": "archivo_id",
+          "table": "aula_archivos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c08_01",
+          "columns": [
+            "aula_anuncio_id",
+            "archivo_id"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c08_01",
+          "columns": [
+            "aula_anuncio_id",
+            "orden"
+          ]
+        },
+        {
+          "name": "ix_fk_c08_02",
+          "columns": [
+            "archivo_id"
+          ]
+        }
+      ],
+      "rules": "Adjuntos privados; mismo contexto y permisos del anuncio.",
+      "model": "AulaAnuncioArchivo"
+    },
+    {
+      "block": "C",
+      "name": "aula_bloques_calificacion",
+      "migration_order": 10,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_virtual_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "titulo",
+          "type": "VARCHAR(150)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "descripcion",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "orden",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c09_01",
+          "column": "aula_virtual_id",
+          "table": "aulas_virtuales",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c09_01",
+          "columns": [
+            "aula_virtual_id",
+            "titulo"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c09_01",
+          "columns": [
+            "aula_virtual_id",
+            "orden"
+          ]
+        }
+      ],
+      "rules": "Parciales/bloques opcionales, sin número fijo ni ponderaciones impuestas. Orden positivo.",
+      "model": "AulaBloqueCalificacion"
+    },
+    {
+      "block": "C",
+      "name": "aula_actividades",
+      "migration_order": 11,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_contenido_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "aula_bloque_calificacion_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "categoria",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "categoria_otro",
+          "type": "VARCHAR(100)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "puntos_maximos",
+          "type": "DECIMAL(10,2)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "fecha_actividad",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c10_01",
+          "column": "aula_contenido_id",
+          "table": "aula_contenidos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c10_02",
+          "column": "aula_bloque_calificacion_id",
+          "table": "aula_bloques_calificacion",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c10_01",
+          "columns": [
+            "aula_contenido_id"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c10_01",
+          "columns": [
+            "aula_bloque_calificacion_id",
+            "categoria"
+          ]
+        },
+        {
+          "name": "ix_c10_02",
+          "columns": [
+            "fecha_actividad"
+          ]
+        }
+      ],
+      "rules": "Categorías tarea/examen/quiz/prueba/exposicion/proyecto/participacion/asistencia/evaluacion_oral/practica/recuperacion/reposicion/otros. categoria_otro solo para otros y obligatorio en ese caso. Tipo de contenido tarea/evaluacion/actividad_manual. Bloque debe pertenecer a misma aula. Puntos >0, NULL = no calificable, sin bloque en ese caso. fecha_actividad solo actividad manual; fechas tarea/evaluación en sus subtipos. No alterar valor después de intentos o calificaciones por vía normal.",
+      "model": "AulaActividad"
+    },
+    {
+      "block": "C",
+      "name": "aula_calificaciones",
+      "migration_order": 12,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_actividad_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "matricula_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "puntos_obtenidos",
+          "type": "DECIMAL(10,2)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "estado",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "pendiente",
+          "notes": ""
+        },
+        {
+          "name": "origen_puntuacion",
+          "type": "VARCHAR(20)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "retroalimentacion",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "calificada_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "calificada_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "publicada_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "publicada_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "primera_publicacion_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c11_01",
+          "column": "aula_actividad_id",
+          "table": "aula_actividades",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c11_02",
+          "column": "matricula_id",
+          "table": "matriculas",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c11_03",
+          "column": "calificada_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c11_04",
+          "column": "publicada_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c11_01",
+          "columns": [
+            "aula_actividad_id",
+            "matricula_id"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c11_01",
+          "columns": [
+            "matricula_id",
+            "estado"
+          ]
+        },
+        {
+          "name": "ix_c11_02",
+          "columns": [
+            "aula_actividad_id",
+            "publicada_at"
+          ]
+        },
+        {
+          "name": "ix_fk_c11_03",
+          "columns": [
+            "calificada_por"
+          ]
+        },
+        {
+          "name": "ix_fk_c11_04",
+          "columns": [
+            "publicada_por"
+          ]
+        }
+      ],
+      "rules": "Estados pendiente/calificada/no_entregada/exonerada. Origen manual/tarea/evaluacion/ajuste_manual o NULL. Pendiente/exonerada sin puntuación; no_entregada NULL o cero según resolución docente, no confundir con cero evaluado. Calificada requiere puntuación 0..máximo. Primera publicación no se borra; publicada_at indica visibilidad vigente. No sobrescribir ajustes manuales ni puntajes ya publicados de forma silenciosa. Sin borrado ordinario.",
+      "model": "AulaCalificacion"
+    },
+    {
+      "block": "C",
+      "name": "aula_historial_calificaciones",
+      "migration_order": 13,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_calificacion_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "tipo_cambio",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "puntos_anteriores",
+          "type": "DECIMAL(10,2)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "puntos_nuevos",
+          "type": "DECIMAL(10,2)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "estado_anterior",
+          "type": "VARCHAR(20)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "estado_nuevo",
+          "type": "VARCHAR(20)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "origen_anterior",
+          "type": "VARCHAR(20)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "origen_nuevo",
+          "type": "VARCHAR(20)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "retroalimentacion_anterior",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "retroalimentacion_nueva",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "publicada_anterior_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "publicada_nueva_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "motivo",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "cambiado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "cambiado_at",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c12_01",
+          "column": "aula_calificacion_id",
+          "table": "aula_calificaciones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c12_02",
+          "column": "cambiado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        {
+          "name": "ix_c12_01",
+          "columns": [
+            "aula_calificacion_id",
+            "cambiado_at"
+          ]
+        },
+        {
+          "name": "ix_fk_c12_02",
+          "columns": [
+            "cambiado_por"
+          ]
+        }
+      ],
+      "rules": "Tipos registro/correccion/recalculo/publicacion/retiro_publicacion. Estados/orígenes consistentes con tabla principal (incluye tarea). Motivo obligatorio para rectificación de publicada; cambiado_por NULL solo acción del sistema identificable. Transacción junto con actualización; solo agregar registros.",
+      "model": "AulaHistorialCalificacion"
+    },
+    {
+      "block": "C",
+      "name": "aula_calificacion_archivos",
+      "migration_order": 14,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_calificacion_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "archivo_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "titulo_visible",
+          "type": "VARCHAR(255)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "orden",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "agregado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "retirado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "retirado_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "motivo_retiro",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c13_01",
+          "column": "aula_calificacion_id",
+          "table": "aula_calificaciones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c13_02",
+          "column": "archivo_id",
+          "table": "aula_archivos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c13_03",
+          "column": "agregado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c13_04",
+          "column": "retirado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        {
+          "name": "ix_c13_01",
+          "columns": [
+            "aula_calificacion_id",
+            "retirado_at",
+            "orden"
+          ]
+        },
+        {
+          "name": "ix_fk_c13_02",
+          "columns": [
+            "archivo_id"
+          ]
+        },
+        {
+          "name": "ix_fk_c13_03",
+          "columns": [
+            "agregado_por"
+          ]
+        },
+        {
+          "name": "ix_fk_c13_04",
+          "columns": [
+            "retirado_por"
+          ]
+        }
+      ],
+      "rules": "Retroalimentación privada. Evitar asociación activa duplicada mediante lock/servicio; no UNIQUE simple porque puede reincorporarse archivo retirado. Retiro conserva registro, actor, fecha, motivo. No borrar archivo referenciado. Docente y titular autorizado, sin acceso de otros estudiantes.",
+      "model": "AulaCalificacionArchivo"
+    },
+    {
+      "block": "D",
+      "name": "aula_tareas",
+      "migration_order": 15,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_actividad_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "disponible_desde",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "fecha_limite",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "cierre_entregas",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "permite_tardias",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "FALSE",
+          "notes": ""
+        },
+        {
+          "name": "permite_reenvio",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "FALSE",
+          "notes": ""
+        },
+        {
+          "name": "intentos_maximos",
+          "type": "SMALLINT UNSIGNED",
+          "nullable": true,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "metodo_calificacion_intentos",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "mejor",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c14_01",
+          "column": "aula_actividad_id",
+          "table": "aula_actividades",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c14_01",
+          "columns": [
+            "aula_actividad_id"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c14_01",
+          "columns": [
+            "fecha_limite"
+          ]
+        },
+        {
+          "name": "ix_c14_02",
+          "columns": [
+            "cierre_entregas"
+          ]
+        }
+      ],
+      "rules": "Actividad tipo tarea. Fechas ordenadas; sin fecha_limite no hay tardía; sin tardías no configurar cierre ordinario posterior a fecha límite. NULL intentos=ilimitado; finito >=1. Método mejor/primero/ultimo/promedio. Reenvío voluntario solo si permite_reenvio o excepción; no cambiar retroactivamente envíos válidos. Siempre límite cierre aula.",
+      "model": "AulaTarea"
+    },
+    {
+      "block": "D",
+      "name": "aula_tarea_modalidades",
+      "migration_order": 16,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_tarea_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "modalidad",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c15_01",
+          "column": "aula_tarea_id",
+          "table": "aula_tareas",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c15_01",
+          "columns": [
+            "aula_tarea_id",
+            "modalidad"
+          ]
+        }
+      ],
+      "indexes": [],
+      "rules": "Modalidades documento/imagen/audio/video/texto/enlace/presencial. Al menos una antes de publicar; varias permitidas, no todas obligatorias. Exclusivamente presencial evalúa manualmente sin intentos ficticios; combinación digital/presencial permitida.",
+      "model": "AulaTareaModalidad"
+    },
+    {
+      "block": "D",
+      "name": "aula_tarea_entregas",
+      "migration_order": 17,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_tarea_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "matricula_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c16_01",
+          "column": "aula_tarea_id",
+          "table": "aula_tareas",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c16_02",
+          "column": "matricula_id",
+          "table": "matriculas",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c16_01",
+          "columns": [
+            "aula_tarea_id",
+            "matricula_id"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_fk_c16_02",
+          "columns": [
+            "matricula_id"
+          ]
+        }
+      ],
+      "rules": "Una relación por tarea/matrícula. Puede existir antes de enviar para excepción. No almacenar nota/estado duplicado.",
+      "model": "AulaTareaEntrega"
+    },
+    {
+      "block": "D",
+      "name": "aula_tarea_entrega_versiones",
+      "migration_order": 18,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_tarea_entrega_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "numero_intento",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "estado",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "borrador",
+          "notes": ""
+        },
+        {
+          "name": "contenido_texto",
+          "type": "LONGTEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "enviada_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "fecha_limite_aplicada",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "puntos_obtenidos",
+          "type": "DECIMAL(10,2)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "retroalimentacion",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "calificada_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "calificada_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "devuelta_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "devuelta_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "motivo_devolucion",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c17_01",
+          "column": "aula_tarea_entrega_id",
+          "table": "aula_tarea_entregas",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c17_02",
+          "column": "calificada_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c17_03",
+          "column": "devuelta_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c17_01",
+          "columns": [
+            "aula_tarea_entrega_id",
+            "numero_intento"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c17_01",
+          "columns": [
+            "aula_tarea_entrega_id",
+            "estado"
+          ]
+        },
+        {
+          "name": "ix_c17_02",
+          "columns": [
+            "enviada_at"
+          ]
+        },
+        {
+          "name": "ix_fk_c17_02",
+          "columns": [
+            "calificada_por"
+          ]
+        },
+        {
+          "name": "ix_fk_c17_03",
+          "columns": [
+            "devuelta_por"
+          ]
+        }
+      ],
+      "rules": "Estado borrador/enviada. Máximo un borrador bajo lock, números consecutivos; borrador no consume intento, confirmar consume uno. Al enviar congelar texto, archivos, enlaces, fecha_limite_aplicada (vigente, incluye prórroga); tardía si enviada_at supera esta fecha. Devolución actor/fecha/motivo; crea nueva versión para corrección con permiso/intentos disponibles. Puntos 0..máximo, NULL pendiente o práctica no calificable. Preservar evidencias confirmadas.",
+      "model": "AulaTareaEntregaVersion"
+    },
+    {
+      "block": "D",
+      "name": "aula_tarea_entrega_archivos",
+      "migration_order": 19,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_tarea_entrega_version_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "archivo_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "orden",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c18_01",
+          "column": "aula_tarea_entrega_version_id",
+          "table": "aula_tarea_entrega_versiones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c18_02",
+          "column": "archivo_id",
+          "table": "aula_archivos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c18_01",
+          "columns": [
+            "aula_tarea_entrega_version_id",
+            "archivo_id"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c18_01",
+          "columns": [
+            "aula_tarea_entrega_version_id",
+            "orden"
+          ]
+        },
+        {
+          "name": "ix_fk_c18_02",
+          "columns": [
+            "archivo_id"
+          ]
+        }
+      ],
+      "rules": "Validar modalidades de tarea, archivos disponibles, límites y propiedad. Modificar adjuntos solo en borrador. Evidencias privadas.",
+      "model": "AulaTareaEntregaArchivo"
+    },
+    {
+      "block": "D",
+      "name": "aula_tarea_entrega_enlaces",
+      "migration_order": 20,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_tarea_entrega_version_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "url_externa",
+          "type": "VARCHAR(2048)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "orden",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c19_01",
+          "column": "aula_tarea_entrega_version_id",
+          "table": "aula_tarea_entrega_versiones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        {
+          "name": "ix_c19_01",
+          "columns": [
+            "aula_tarea_entrega_version_id",
+            "orden"
+          ]
+        }
+      ],
+      "rules": "HTTP/HTTPS válidos; evitar duplicado en versión mediante validación. No modificar después de envío. No garantizar persistencia de recursos externos.",
+      "model": "AulaTareaEntregaEnlace"
+    },
+    {
+      "block": "D",
+      "name": "aula_tarea_excepciones",
+      "migration_order": 21,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_tarea_entrega_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "intentos_adicionales",
+          "type": "SMALLINT UNSIGNED",
+          "nullable": false,
+          "default": "0",
+          "notes": ""
+        },
+        {
+          "name": "autoriza_reenvio",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "FALSE",
+          "notes": ""
+        },
+        {
+          "name": "fecha_limite_autorizada",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "cierre_autorizado",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "motivo",
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "autorizado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "autorizado_at",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "revocado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "revocado_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "motivo_revocacion",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c20_01",
+          "column": "aula_tarea_entrega_id",
+          "table": "aula_tarea_entregas",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c20_02",
+          "column": "autorizado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c20_03",
+          "column": "revocado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        {
+          "name": "ix_c20_01",
+          "columns": [
+            "aula_tarea_entrega_id",
+            "revocado_at"
+          ]
+        },
+        {
+          "name": "ix_c20_02",
+          "columns": [
+            "autorizado_at"
+          ]
+        },
+        {
+          "name": "ix_fk_c20_02",
+          "columns": [
+            "autorizado_por"
+          ]
+        },
+        {
+          "name": "ix_fk_c20_03",
+          "columns": [
+            "revocado_por"
+          ]
+        }
+      ],
+      "rules": "Exigir motivo y beneficio concreto. Intentos adicionales se suman si límite finito; fecha favorable vigente, consistente con cierre efectivo y cierre aula. Revocación con actor/fecha/motivo, prospectiva. Prórroga explícita puede ampliar plazo ordinario. No revivir permisos de matrícula.",
+      "model": "AulaTareaExcepcion"
+    },
+    {
+      "block": "D",
+      "name": "aula_tarea_historial_puntuaciones",
+      "migration_order": 22,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_tarea_entrega_version_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "puntos_anteriores",
+          "type": "DECIMAL(10,2)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "puntos_nuevos",
+          "type": "DECIMAL(10,2)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "retroalimentacion_anterior",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "retroalimentacion_nueva",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "motivo",
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "cambiado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "cambiado_at",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c21_01",
+          "column": "aula_tarea_entrega_version_id",
+          "table": "aula_tarea_entrega_versiones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c21_02",
+          "column": "cambiado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        {
+          "name": "ix_c21_01",
+          "columns": [
+            "aula_tarea_entrega_version_id",
+            "cambiado_at"
+          ]
+        },
+        {
+          "name": "ix_fk_c21_02",
+          "columns": [
+            "cambiado_por"
+          ]
+        }
+      ],
+      "rules": "Solo agregar; motivo obligatorio. Correcciones de puntuación/retroalimentación por intento en transacción incluso si consolidada no cambia.",
+      "model": "AulaTareaHistorialPuntuacion"
+    },
+    {
+      "block": "E",
+      "name": "aula_evaluaciones",
+      "migration_order": 23,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_actividad_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "disponible_desde",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "cierre_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "duracion_minutos",
+          "type": "SMALLINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "intentos_maximos",
+          "type": "SMALLINT UNSIGNED",
+          "nullable": true,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "metodo_calificacion_intentos",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "mejor",
+          "notes": ""
+        },
+        {
+          "name": "barajar_preguntas",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "FALSE",
+          "notes": ""
+        },
+        {
+          "name": "barajar_opciones",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "FALSE",
+          "notes": ""
+        },
+        {
+          "name": "navegacion",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "libre",
+          "notes": ""
+        },
+        {
+          "name": "modo_resultados",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "despues_cierre",
+          "notes": ""
+        },
+        {
+          "name": "resultados_liberados_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "resultados_liberados_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "mostrar_respuestas_correctas",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "FALSE",
+          "notes": ""
+        },
+        {
+          "name": "congelada_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c22_01",
+          "column": "aula_actividad_id",
+          "table": "aula_actividades",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c22_02",
+          "column": "resultados_liberados_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c22_01",
+          "columns": [
+            "aula_actividad_id"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c22_01",
+          "columns": [
+            "cierre_at"
+          ]
+        },
+        {
+          "name": "ix_fk_c22_02",
+          "columns": [
+            "resultados_liberados_por"
+          ]
+        }
+      ],
+      "rules": "Actividad tipo evaluacion. Duración NULL sin temporizador; positiva si informada; solo temporizador GENERAL. Intentos NULL ilimitado o >=1. Método mejor/primero/ultimo/promedio. Navegación libre/secuencial. Resultados inmediato/despues_cierre/manual: por intento totalmente calificado; liberación manual actor/fecha; libro de calificaciones tiene publicación independiente. No revelar claves mientras puedan realizarse intentos de la evaluación. Congelar definición académica al primer intento; cambios de fechas no retroactivos; respetar cierre aula.",
+      "model": "AulaEvaluacion"
+    },
+    {
+      "block": "E",
+      "name": "aula_preguntas",
+      "migration_order": 24,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_virtual_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "creado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "deleted_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "SoftDeletes"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c23_01",
+          "column": "aula_virtual_id",
+          "table": "aulas_virtuales",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c23_02",
+          "column": "creado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        {
+          "name": "ix_c23_01",
+          "columns": [
+            "aula_virtual_id",
+            "deleted_at"
+          ]
+        },
+        {
+          "name": "ix_fk_c23_02",
+          "columns": [
+            "creado_por"
+          ]
+        }
+      ],
+      "rules": "Banco por aula, no institucional global; búsqueda por enunciado/tipo sin carpetas propias iniciales. Soft delete no altera evaluaciones previas. Copiar a otra aula crea identidad independiente.",
+      "model": "AulaPregunta"
+    },
+    {
+      "block": "E",
+      "name": "aula_pregunta_versiones",
+      "migration_order": 25,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_pregunta_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "numero_version",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "tipo",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "enunciado",
+          "type": "LONGTEXT",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "modo_calificacion",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "automatica",
+          "notes": ""
+        },
+        {
+          "name": "distingue_mayusculas",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "FALSE",
+          "notes": ""
+        },
+        {
+          "name": "url_externa",
+          "type": "VARCHAR(2048)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "creada_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "congelada_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c24_01",
+          "column": "aula_pregunta_id",
+          "table": "aula_preguntas",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c24_02",
+          "column": "creada_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c24_01",
+          "columns": [
+            "aula_pregunta_id",
+            "numero_version"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_fk_c24_02",
+          "columns": [
+            "creada_por"
+          ]
+        }
+      ],
+      "rules": "Tipos seleccion_unica/seleccion_multiple/verdadero_falso/respuesta_corta/respuesta_abierta/entrega_archivo. Modo automatica/manual: objetiva automática; corta ambos; abierta y archivo manual. Case flag solo corta automática. La versión se congela cuando se usa en evaluación publicada, incluyendo archivos/opciones/respuestas correctas; modificaciones crean versión independiente. Puntos no aquí. Para examen de archivo único usar una pregunta entrega_archivo (enunciado puede remitir a instrucciones generales). Sin temporizadores por pregunta.",
+      "model": "AulaPreguntaVersion"
+    },
+    {
+      "block": "E",
+      "name": "aula_pregunta_opciones",
+      "migration_order": 26,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_pregunta_version_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "texto",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "archivo_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "es_correcta",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "FALSE",
+          "notes": ""
+        },
+        {
+          "name": "orden",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c25_01",
+          "column": "aula_pregunta_version_id",
+          "table": "aula_pregunta_versiones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c25_02",
+          "column": "archivo_id",
+          "table": "aula_archivos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c25_01",
+          "columns": [
+            "aula_pregunta_version_id",
+            "orden"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_fk_c25_02",
+          "columns": [
+            "archivo_id"
+          ]
+        }
+      ],
+      "rules": "Cada opción texto o archivo disponible o ambos; selección única >=2 y exactamente 1 correcta; múltiple >=2 y al menos 1 correcta; V/F exactamente 2, una correcta. Otros tipos sin opciones. No exponer es_correcta al cliente durante examen. Calificación múltiple por coincidencia exacta, corrección parcial manual permitida.",
+      "model": "AulaPreguntaOpcion"
+    },
+    {
+      "block": "E",
+      "name": "aula_pregunta_respuestas_aceptadas",
+      "migration_order": 27,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_pregunta_version_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "respuesta",
+          "type": "VARCHAR(500)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c26_01",
+          "column": "aula_pregunta_version_id",
+          "table": "aula_pregunta_versiones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        {
+          "name": "ix_fk_c26_01",
+          "columns": [
+            "aula_pregunta_version_id"
+          ]
+        }
+      ],
+      "rules": "Solo respuesta_corta automática; al menos una antes de publicar. Normalizar trim y Unicode coherentemente; ignorar mayúsculas si está deshabilitado distingue_mayusculas. No quitar acentos, puntuación, palabras o errores ortográficos automáticamente. Validar duplicados con regla del evaluador, no depender de collation. Nunca enviar claves a estudiante antes de autorización.",
+      "model": "AulaPreguntaRespuestaAceptada"
+    },
+    {
+      "block": "E",
+      "name": "aula_pregunta_archivos",
+      "migration_order": 28,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_pregunta_version_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "archivo_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "orden",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c27_01",
+          "column": "aula_pregunta_version_id",
+          "table": "aula_pregunta_versiones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c27_02",
+          "column": "archivo_id",
+          "table": "aula_archivos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c27_01",
+          "columns": [
+            "aula_pregunta_version_id",
+            "archivo_id"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c27_01",
+          "columns": [
+            "aula_pregunta_version_id",
+            "orden"
+          ]
+        },
+        {
+          "name": "ix_fk_c27_02",
+          "columns": [
+            "archivo_id"
+          ]
+        }
+      ],
+      "rules": "Adjuntos de recurso a la versión exacta; inmutables tras congelar. Archivos/audio/video/texto externo autorizado, no exponer rutas privadas.",
+      "model": "AulaPreguntaArchivo"
+    },
+    {
+      "block": "E",
+      "name": "aula_evaluacion_estimulos",
+      "migration_order": 29,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_evaluacion_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "titulo",
+          "type": "VARCHAR(150)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "contenido_texto",
+          "type": "LONGTEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "url_externa",
+          "type": "VARCHAR(2048)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c28_01",
+          "column": "aula_evaluacion_id",
+          "table": "aula_evaluaciones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        {
+          "name": "ix_fk_c28_01",
+          "columns": [
+            "aula_evaluacion_id"
+          ]
+        }
+      ],
+      "rules": "Lectura/audio/imagen/video compartido por varias preguntas. Exigir texto, enlace o archivo. Congelar junto con evaluación; presentar el estímulo de cada pregunta incluso al barajar. Sin límite de reproducciones inicial.",
+      "model": "AulaEvaluacionEstimulo"
+    },
+    {
+      "block": "E",
+      "name": "aula_evaluacion_estimulo_archivos",
+      "migration_order": 30,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_evaluacion_estimulo_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "archivo_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "orden",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c29_01",
+          "column": "aula_evaluacion_estimulo_id",
+          "table": "aula_evaluacion_estimulos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c29_02",
+          "column": "archivo_id",
+          "table": "aula_archivos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c29_01",
+          "columns": [
+            "aula_evaluacion_estimulo_id",
+            "archivo_id"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c29_01",
+          "columns": [
+            "aula_evaluacion_estimulo_id",
+            "orden"
+          ]
+        },
+        {
+          "name": "ix_fk_c29_02",
+          "columns": [
+            "archivo_id"
+          ]
+        }
+      ],
+      "rules": "Reutilizar archivos disponibles; inmutables al congelar evaluación.",
+      "model": "AulaEvaluacionEstimuloArchivo"
+    },
+    {
+      "block": "E",
+      "name": "aula_evaluacion_preguntas",
+      "migration_order": 31,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_evaluacion_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "aula_pregunta_version_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "aula_evaluacion_estimulo_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "puntos_maximos",
+          "type": "DECIMAL(10,2)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "orden",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c30_01",
+          "column": "aula_evaluacion_id",
+          "table": "aula_evaluaciones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c30_02",
+          "column": "aula_pregunta_version_id",
+          "table": "aula_pregunta_versiones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c30_03",
+          "column": "aula_evaluacion_estimulo_id",
+          "table": "aula_evaluacion_estimulos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c30_01",
+          "columns": [
+            "aula_evaluacion_id",
+            "aula_pregunta_version_id"
+          ]
+        },
+        {
+          "name": "uq_c30_02",
+          "columns": [
+            "aula_evaluacion_id",
+            "orden"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_fk_c30_02",
+          "columns": [
+            "aula_pregunta_version_id"
+          ]
+        },
+        {
+          "name": "ix_fk_c30_03",
+          "columns": [
+            "aula_evaluacion_estimulo_id"
+          ]
+        }
+      ],
+      "rules": "Al menos una pregunta, puntos >0. No repetir identidad de pregunta (aunque versiones distintas), banco de misma aula y estímulo de misma evaluación. Suma puntos = máximo de actividad calificable; práctica puede tener puntos internos. Congelar a primer intento. Sin muestreo aleatorio del banco, solo orden aleatorio. NO duración por pregunta.",
+      "model": "AulaEvaluacionPregunta"
+    },
+    {
+      "block": "E",
+      "name": "aula_evaluacion_intentos",
+      "migration_order": 32,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_evaluacion_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "matricula_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "numero_intento",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "estado",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "en_curso",
+          "notes": ""
+        },
+        {
+          "name": "iniciado_at",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "vence_at",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "enviado_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "motivo_finalizacion",
+          "type": "VARCHAR(20)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "orden_actual",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c31_01",
+          "column": "aula_evaluacion_id",
+          "table": "aula_evaluaciones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c31_02",
+          "column": "matricula_id",
+          "table": "matriculas",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c31_01",
+          "columns": [
+            "aula_evaluacion_id",
+            "matricula_id",
+            "numero_intento"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c31_01",
+          "columns": [
+            "estado",
+            "vence_at"
+          ]
+        },
+        {
+          "name": "ix_c31_02",
+          "columns": [
+            "matricula_id",
+            "estado"
+          ]
+        }
+      ],
+      "rules": "Estado en_curso/enviado. Motivo manual/tiempo/cierre al enviar. Un intento activo por matrícula/evaluación bajo lock, iniciar consume. Vence_at efectivo mínimo entre tiempo individual si configurado, cierre evaluación aplicable y cierre previsto aula; sin duración seguir sujeto a cierres. Vence > iniciado. No reabrir enviado; vencimiento controlado servidor, scheduler y cada solicitud. Conservar orden_actual para secuencial. No duplicar total de intento.",
+      "model": "AulaEvaluacionIntento"
+    },
+    {
+      "block": "E",
+      "name": "aula_evaluacion_intento_preguntas",
+      "migration_order": 33,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_evaluacion_intento_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "aula_evaluacion_pregunta_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "orden",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "respuesta_texto",
+          "type": "LONGTEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "respondida_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "guardada_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "revision_respuesta",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": "0",
+          "notes": ""
+        },
+        {
+          "name": "puntos_automaticos",
+          "type": "DECIMAL(10,2)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "puntos_obtenidos",
+          "type": "DECIMAL(10,2)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "origen_puntuacion",
+          "type": "VARCHAR(20)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "retroalimentacion",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "calificada_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "calificada_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c32_01",
+          "column": "aula_evaluacion_intento_id",
+          "table": "aula_evaluacion_intentos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c32_02",
+          "column": "aula_evaluacion_pregunta_id",
+          "table": "aula_evaluacion_preguntas",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c32_03",
+          "column": "calificada_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c32_01",
+          "columns": [
+            "aula_evaluacion_intento_id",
+            "aula_evaluacion_pregunta_id"
+          ]
+        },
+        {
+          "name": "uq_c32_02",
+          "columns": [
+            "aula_evaluacion_intento_id",
+            "orden"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_fk_c32_02",
+          "columns": [
+            "aula_evaluacion_pregunta_id"
+          ]
+        },
+        {
+          "name": "ix_fk_c32_03",
+          "columns": [
+            "calificada_por"
+          ]
+        }
+      ],
+      "rules": "Orden persistente por intento. Pregunta de misma evaluación. Revisión incremental para autosave (comparar revisión esperada y actualizar transaccionalmente; rechazar actualización obsoleta, devolver estado/revisión vigente). Respuesta original inmutable al finalizar; origen automatica/manual/ajuste_manual o NULL. Puntuación automática original inmutable, obtenida vigente 0..máximo; pendiente manual NULL. Sin respuesta al finalizar 0 revisable. Para archivos, evidencias en tabla específica; no fingir texto. NO iniciada_at, vence_at ni cerrada_at por pregunta.",
+      "model": "AulaEvaluacionIntentoPregunta"
+    },
+    {
+      "block": "E",
+      "name": "aula_evaluacion_intento_opciones",
+      "migration_order": 34,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_evaluacion_intento_pregunta_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "aula_pregunta_opcion_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "orden",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "seleccionada",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "default": "FALSE",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c33_01",
+          "column": "aula_evaluacion_intento_pregunta_id",
+          "table": "aula_evaluacion_intento_preguntas",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c33_02",
+          "column": "aula_pregunta_opcion_id",
+          "table": "aula_pregunta_opciones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c33_01",
+          "columns": [
+            "aula_evaluacion_intento_pregunta_id",
+            "aula_pregunta_opcion_id"
+          ]
+        },
+        {
+          "name": "uq_c33_02",
+          "columns": [
+            "aula_evaluacion_intento_pregunta_id",
+            "orden"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_fk_c33_02",
+          "columns": [
+            "aula_pregunta_opcion_id"
+          ]
+        }
+      ],
+      "rules": "Opciones de versión exacta; orden persistente. Única/VF máximo una seleccionada, múltiple varias; otros tipos sin opciones. Guardar en transacción con revisión de respuesta; no modificar tras finalizar.",
+      "model": "AulaEvaluacionIntentoOpcion"
+    },
+    {
+      "block": "E",
+      "name": "aula_evaluacion_excepciones",
+      "migration_order": 35,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_evaluacion_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "matricula_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "intentos_adicionales",
+          "type": "SMALLINT UNSIGNED",
+          "nullable": false,
+          "default": "0",
+          "notes": ""
+        },
+        {
+          "name": "minutos_adicionales",
+          "type": "SMALLINT UNSIGNED",
+          "nullable": false,
+          "default": "0",
+          "notes": ""
+        },
+        {
+          "name": "disponible_desde_autorizado",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "cierre_autorizado",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "motivo",
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "autorizado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "autorizado_at",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "revocado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "revocado_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "motivo_revocacion",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c34_01",
+          "column": "aula_evaluacion_id",
+          "table": "aula_evaluaciones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c34_02",
+          "column": "matricula_id",
+          "table": "matriculas",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c34_03",
+          "column": "autorizado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c34_04",
+          "column": "revocado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        {
+          "name": "ix_c34_01",
+          "columns": [
+            "aula_evaluacion_id",
+            "matricula_id",
+            "revocado_at"
+          ]
+        },
+        {
+          "name": "ix_fk_c34_02",
+          "columns": [
+            "matricula_id"
+          ]
+        },
+        {
+          "name": "ix_fk_c34_03",
+          "columns": [
+            "autorizado_por"
+          ]
+        },
+        {
+          "name": "ix_fk_c34_04",
+          "columns": [
+            "revocado_por"
+          ]
+        }
+      ],
+      "rules": "Beneficio concreto y motivo obligatorio; minutos adicionales solo si temporizador configurado; se aplican antes de iniciar intento. Intentos/minutos vigentes acumulables, fechas amplían disponibilidad dentro del aula. Revocar no invalida intento iniciado legítimamente. No conceder intentos tras revelar claves; crear reposición.",
+      "model": "AulaEvaluacionExcepcion"
+    },
+    {
+      "block": "E",
+      "name": "aula_evaluacion_historial_respuestas",
+      "migration_order": 36,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_evaluacion_intento_pregunta_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "puntos_anteriores",
+          "type": "DECIMAL(10,2)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "puntos_nuevos",
+          "type": "DECIMAL(10,2)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "origen_anterior",
+          "type": "VARCHAR(20)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "origen_nuevo",
+          "type": "VARCHAR(20)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "retroalimentacion_anterior",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "retroalimentacion_nueva",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "motivo",
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "cambiado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "cambiado_at",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c35_01",
+          "column": "aula_evaluacion_intento_pregunta_id",
+          "table": "aula_evaluacion_intento_preguntas",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c35_02",
+          "column": "cambiado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        {
+          "name": "ix_c35_01",
+          "columns": [
+            "aula_evaluacion_intento_pregunta_id",
+            "cambiado_at"
+          ]
+        },
+        {
+          "name": "ix_fk_c35_02",
+          "columns": [
+            "cambiado_por"
+          ]
+        }
+      ],
+      "rules": "Solo agregar, motivo obligatorio para rectificación, conservar respuesta original y puntos_automaticos; registrar antes/después de corrección puntaje, origen, retroalimentación. Actualizar y auditar en misma transacción.",
+      "model": "AulaEvaluacionHistorialRespuesta"
+    },
+    {
+      "block": "E",
+      "name": "aula_evaluacion_intento_archivos",
+      "migration_order": 37,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_evaluacion_intento_pregunta_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "archivo_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "orden",
+          "type": "INT UNSIGNED",
+          "nullable": false,
+          "default": "1",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c36_01",
+          "column": "aula_evaluacion_intento_pregunta_id",
+          "table": "aula_evaluacion_intento_preguntas",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c36_02",
+          "column": "archivo_id",
+          "table": "aula_archivos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c36_01",
+          "columns": [
+            "aula_evaluacion_intento_pregunta_id",
+            "archivo_id"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c36_01",
+          "columns": [
+            "aula_evaluacion_intento_pregunta_id",
+            "orden"
+          ]
+        },
+        {
+          "name": "ix_fk_c36_02",
+          "columns": [
+            "archivo_id"
+          ]
+        }
+      ],
+      "rules": "Solo tipo entrega_archivo y modo manual. Archivo válido, disponible, autorizado, vinculado antes de vencimiento; no modificar después de envío. Participa del control de revisión/respuestas y guardado servidor. Un examen puede contener una sola pregunta de este tipo con instrucciones y 100 puntos. No temporizador por pregunta.",
+      "model": "AulaEvaluacionIntentoArchivo"
+    },
+    {
+      "block": "F",
+      "name": "aula_sesiones_clase",
+      "migration_order": 38,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_virtual_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "inicio_at",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "fin_at",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "estado",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "programada",
+          "notes": ""
+        },
+        {
+          "name": "observaciones",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "creado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "listado_generado_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "registrada_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "registrada_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "cancelada_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "cancelada_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "motivo_cancelacion",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c37_01",
+          "column": "aula_virtual_id",
+          "table": "aulas_virtuales",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c37_02",
+          "column": "creado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c37_03",
+          "column": "registrada_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c37_04",
+          "column": "cancelada_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c37_01",
+          "columns": [
+            "aula_virtual_id",
+            "inicio_at"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c37_01",
+          "columns": [
+            "aula_virtual_id",
+            "estado",
+            "inicio_at"
+          ]
+        },
+        {
+          "name": "ix_fk_c37_02",
+          "columns": [
+            "creado_por"
+          ]
+        },
+        {
+          "name": "ix_fk_c37_03",
+          "columns": [
+            "registrada_por"
+          ]
+        },
+        {
+          "name": "ix_fk_c37_04",
+          "columns": [
+            "cancelada_por"
+          ]
+        }
+      ],
+      "rules": "Estados programada/registrada/cancelada. Generación automática desde fechas/horarios del grupo, idempotente. Fin > inicio, sin superposición, ajuste antes de registrar, recuperación adicional manual autorizada. Cancelar conserva datos/motivo/actor/fecha. Registrada requiere listado completo. No alterar silenciosamente sesión registrada. Autor NULL solo generación de sistema.",
+      "model": "AulaSesionClase"
+    },
+    {
+      "block": "F",
+      "name": "aula_asistencias",
+      "migration_order": 39,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_sesion_clase_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "matricula_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "estado",
+          "type": "VARCHAR(25)",
+          "nullable": false,
+          "default": "pendiente",
+          "notes": ""
+        },
+        {
+          "name": "observaciones",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "registrado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "registrado_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c38_01",
+          "column": "aula_sesion_clase_id",
+          "table": "aula_sesiones_clase",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c38_02",
+          "column": "matricula_id",
+          "table": "matriculas",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c38_03",
+          "column": "registrado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c38_01",
+          "columns": [
+            "aula_sesion_clase_id",
+            "matricula_id"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c38_01",
+          "columns": [
+            "matricula_id",
+            "estado"
+          ]
+        },
+        {
+          "name": "ix_fk_c38_03",
+          "columns": [
+            "registrado_por"
+          ]
+        }
+      ],
+      "rules": "Estados pendiente/presente/ausente/tardanza/ausente_justificada. Listado generado con membresía histórica al inicio de sesión, no solo grupo actual. Observación opcional, sin archivos. Pendiente no es ausente. Cierre de sesión exige resolver pendientes; correcciones posteriores llevan historial.",
+      "model": "AulaAsistencia"
+    },
+    {
+      "block": "F",
+      "name": "aula_historial_asistencias",
+      "migration_order": 40,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_asistencia_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "estado_anterior",
+          "type": "VARCHAR(25)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "estado_nuevo",
+          "type": "VARCHAR(25)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "observaciones_anteriores",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "observaciones_nuevas",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "motivo",
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "cambiado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "cambiado_at",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c39_01",
+          "column": "aula_asistencia_id",
+          "table": "aula_asistencias",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c39_02",
+          "column": "cambiado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        {
+          "name": "ix_c39_01",
+          "columns": [
+            "aula_asistencia_id",
+            "cambiado_at"
+          ]
+        },
+        {
+          "name": "ix_fk_c39_02",
+          "columns": [
+            "cambiado_por"
+          ]
+        }
+      ],
+      "rules": "Historial solo agregar; corrección y auditoría atómicas, motivo obligatorio. Docente asignado corrige mientras aula activa; después cierre administración autorizada.",
+      "model": "AulaHistorialAsistencia"
+    },
+    {
+      "block": "G",
+      "name": "aula_foros",
+      "migration_order": 41,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_contenido_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "disponible_desde",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "cierre_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c40_01",
+          "column": "aula_contenido_id",
+          "table": "aula_contenidos",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [
+        {
+          "name": "uq_c40_01",
+          "columns": [
+            "aula_contenido_id"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_c40_01",
+          "columns": [
+            "cierre_at"
+          ]
+        }
+      ],
+      "rules": "Contenido tipo foro; fechas ordenadas cuando informadas; estado derivado publicación/fechas/aula. Si no fechas, sigue disponibilidad aula. Cerrar anticipadamente por cierre_at, reabrir solo activa. No adjuntos estudiantiles; recursos docente en contenido.",
+      "model": "AulaForo"
+    },
+    {
+      "block": "G",
+      "name": "aula_foro_participaciones",
+      "migration_order": 42,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_foro_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "autor_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "matricula_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "participacion_padre_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "contenido",
+          "type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "estado",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "visible",
+          "notes": ""
+        },
+        {
+          "name": "editada_at",
+          "type": "DATETIME",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c41_01",
+          "column": "aula_foro_id",
+          "table": "aula_foros",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c41_02",
+          "column": "autor_id",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c41_03",
+          "column": "matricula_id",
+          "table": "matriculas",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c41_04",
+          "column": "participacion_padre_id",
+          "table": "aula_foro_participaciones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        {
+          "name": "ix_c41_01",
+          "columns": [
+            "aula_foro_id",
+            "estado",
+            "created_at"
+          ]
+        },
+        {
+          "name": "ix_c41_02",
+          "columns": [
+            "participacion_padre_id",
+            "estado",
+            "created_at"
+          ]
+        },
+        {
+          "name": "ix_c41_03",
+          "columns": [
+            "autor_id",
+            "aula_foro_id"
+          ]
+        },
+        {
+          "name": "ix_fk_c41_03",
+          "columns": [
+            "matricula_id"
+          ]
+        }
+      ],
+      "rules": "Estado visible/oculta/retirada. Matricula obligatoria para autor estudiante, NULL para docente/administración actuando como tales. Padre NULL publicación principal; respuesta a raíz del mismo foro, no anidación, no autorreferencia. Solo texto no vacío y sanitizado. Autor puede editar/retirar propia publicación en foro abierto; moderador oculta/restaura sin alterar texto. Mantener placeholder para raíz retirada/oculta con respuestas. Sin borrar histórico.",
+      "model": "AulaForoParticipacion"
+    },
+    {
+      "block": "G",
+      "name": "aula_foro_historial_participaciones",
+      "migration_order": 43,
+      "columns": [
+        {
+          "name": "id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": "PK AUTO_INCREMENT"
+        },
+        {
+          "name": "aula_foro_participacion_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "accion",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "contenido_anterior",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "contenido_nuevo",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "estado_anterior",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "estado_nuevo",
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "motivo",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "NULL",
+          "notes": ""
+        },
+        {
+          "name": "cambiado_por",
+          "type": "BIGINT UNSIGNED",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "cambiado_at",
+          "type": "DATETIME",
+          "nullable": false,
+          "default": null,
+          "notes": ""
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Laravel timestamps()"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "fk_c42_01",
+          "column": "aula_foro_participacion_id",
+          "table": "aula_foro_participaciones",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c42_02",
+          "column": "cambiado_por",
+          "table": "users",
+          "referenced_column": "id",
+          "on_delete": "RESTRICT",
+          "on_update": "CASCADE"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        {
+          "name": "ix_c42_01",
+          "columns": [
+            "aula_foro_participacion_id",
+            "cambiado_at"
+          ]
+        },
+        {
+          "name": "ix_fk_c42_02",
+          "columns": [
+            "cambiado_por"
+          ]
+        }
+      ],
+      "rules": "Acción edicion/ocultacion/restauracion/retiro; motivo obligatorio moderación; historial original y cambio en transacción. Solo agregar, acceso restringido.",
+      "model": "AulaForoHistorialParticipacion"
+    }
+  ]
+}
