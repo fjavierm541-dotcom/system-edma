@@ -72,6 +72,11 @@ class Matricula extends Model
         );
     }
 
+    public function calificacionesAula(): HasMany
+    {
+        return $this->hasMany(AulaCalificacion::class, 'matricula_id');
+    }
+
     public function pagos(): HasMany
     {
         return $this->hasMany(

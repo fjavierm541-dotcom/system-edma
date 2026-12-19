@@ -40,6 +40,11 @@ class AulaContenido extends Model
         return $this->belongsTo(User::class, 'creado_por');
     }
 
+    public function actividad(): HasOne
+    {
+        return $this->hasOne(AulaActividad::class, 'aula_contenido_id');
+    }
+
     public function material(): HasOne
     {
         return $this->hasOne(AulaMaterial::class, 'aula_contenido_id');
