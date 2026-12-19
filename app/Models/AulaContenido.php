@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class AulaContenido extends Model
@@ -36,5 +38,15 @@ class AulaContenido extends Model
     public function creadoPor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'creado_por');
+    }
+
+    public function material(): HasOne
+    {
+        return $this->hasOne(AulaMaterial::class, 'aula_contenido_id');
+    }
+
+    public function vinculosArchivos(): HasMany
+    {
+        return $this->hasMany(AulaArchivoVinculo::class, 'aula_contenido_id');
     }
 }

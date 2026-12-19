@@ -69,6 +69,21 @@ class User extends Authenticatable
         return $this->hasMany(AulaContenido::class, 'creado_por');
     }
 
+    public function archivosAulaSubidos(): HasMany
+    {
+        return $this->hasMany(AulaArchivo::class, 'subido_por');
+    }
+
+    public function anunciosAulaCreados(): HasMany
+    {
+        return $this->hasMany(AulaAnuncio::class, 'creado_por');
+    }
+
+    public function anunciosAulaPublicados(): HasMany
+    {
+        return $this->hasMany(AulaAnuncio::class, 'publicado_por');
+    }
+
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(

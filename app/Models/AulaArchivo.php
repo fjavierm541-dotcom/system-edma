@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class AulaArchivo extends Model
+{
+    protected $table = 'aula_archivos';
+
+    protected $fillable = [
+        'disco',
+        'ruta_archivo',
+        'nombre_original',
+        'extension',
+        'mime_type',
+        'tamano_bytes',
+        'sha256',
+        'estado',
+        'subido_por',
+    ];
+
+    protected $casts = [
+        'tamano_bytes' => 'integer',
+    ];
+
+    public function subidoPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'subido_por');
+    }
+
+    public function materiales(): HasMany
+    {
+        return $this->hasMany(AulaMaterial::class, 'archivo_id');
+    }
+
+    public function vinculos(): HasMany
+    {
+        return $this->hasMany(AulaArchivoVinculo::class, 'archivo_id');
+    }
+
+    public function anuncioArchivos(): HasMany
+    {
+        return $this->hasMany(AulaAnuncioArchivo::class, 'archivo_id');
+    }
+}
