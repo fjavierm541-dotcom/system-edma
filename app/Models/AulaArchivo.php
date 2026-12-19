@@ -46,6 +46,11 @@ class AulaArchivo extends Model
         return $this->hasMany(AulaCalificacionArchivo::class, 'archivo_id');
     }
 
+    public function tareaEntregaArchivos(): HasMany
+    {
+        return $this->hasMany(AulaTareaEntregaArchivo::class, 'archivo_id');
+    }
+
     public function anuncioArchivos(): HasMany
     {
         return $this->hasMany(AulaAnuncioArchivo::class, 'archivo_id');

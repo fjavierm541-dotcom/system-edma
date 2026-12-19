@@ -109,6 +109,31 @@ class User extends Authenticatable
         return $this->hasMany(AulaCalificacionArchivo::class, 'retirado_por');
     }
 
+    public function versionesTareaCalificadas(): HasMany
+    {
+        return $this->hasMany(AulaTareaEntregaVersion::class, 'calificada_por');
+    }
+
+    public function versionesTareaDevueltas(): HasMany
+    {
+        return $this->hasMany(AulaTareaEntregaVersion::class, 'devuelta_por');
+    }
+
+    public function excepcionesTareaAutorizadas(): HasMany
+    {
+        return $this->hasMany(AulaTareaExcepcion::class, 'autorizado_por');
+    }
+
+    public function excepcionesTareaRevocadas(): HasMany
+    {
+        return $this->hasMany(AulaTareaExcepcion::class, 'revocado_por');
+    }
+
+    public function cambiosPuntuacionesTarea(): HasMany
+    {
+        return $this->hasMany(AulaTareaHistorialPuntuacion::class, 'cambiado_por');
+    }
+
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(

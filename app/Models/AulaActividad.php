@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class AulaActividad extends Model
 {
@@ -32,6 +33,11 @@ class AulaActividad extends Model
     public function bloqueCalificacion(): BelongsTo
     {
         return $this->belongsTo(AulaBloqueCalificacion::class, 'aula_bloque_calificacion_id');
+    }
+
+    public function tarea(): HasOne
+    {
+        return $this->hasOne(AulaTarea::class, 'aula_actividad_id');
     }
 
     public function calificaciones(): HasMany
