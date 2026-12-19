@@ -194,6 +194,16 @@ class User extends Authenticatable
         return $this->hasMany(AulaHistorialAsistencia::class, 'cambiado_por');
     }
 
+    public function participacionesForo(): HasMany
+    {
+        return $this->hasMany(AulaForoParticipacion::class, 'autor_id');
+    }
+
+    public function cambiosParticipacionesForo(): HasMany
+    {
+        return $this->hasMany(AulaForoHistorialParticipacion::class, 'cambiado_por');
+    }
+
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(

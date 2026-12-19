@@ -97,6 +97,11 @@ class Matricula extends Model
         return $this->hasMany(AulaAsistencia::class, 'matricula_id');
     }
 
+    public function participacionesForo(): HasMany
+    {
+        return $this->hasMany(AulaForoParticipacion::class, 'matricula_id');
+    }
+
     public function pagos(): HasMany
     {
         return $this->hasMany(
