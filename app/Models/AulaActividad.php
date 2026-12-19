@@ -40,6 +40,11 @@ class AulaActividad extends Model
         return $this->hasOne(AulaTarea::class, 'aula_actividad_id');
     }
 
+    public function evaluacion(): HasOne
+    {
+        return $this->hasOne(AulaEvaluacion::class, 'aula_actividad_id');
+    }
+
     public function calificaciones(): HasMany
     {
         return $this->hasMany(AulaCalificacion::class, 'aula_actividad_id');
