@@ -92,6 +92,11 @@ class Matricula extends Model
         return $this->hasMany(AulaEvaluacionExcepcion::class, 'matricula_id');
     }
 
+    public function asistenciasAula(): HasMany
+    {
+        return $this->hasMany(AulaAsistencia::class, 'matricula_id');
+    }
+
     public function pagos(): HasMany
     {
         return $this->hasMany(

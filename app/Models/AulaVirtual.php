@@ -47,6 +47,11 @@ class AulaVirtual extends Model
         return $this->hasMany(AulaPregunta::class, 'aula_virtual_id');
     }
 
+    public function sesionesClase(): HasMany
+    {
+        return $this->hasMany(AulaSesionClase::class, 'aula_virtual_id');
+    }
+
     public function anuncios(): HasMany
     {
         return $this->hasMany(AulaAnuncio::class, 'aula_virtual_id');
