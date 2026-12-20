@@ -182,7 +182,7 @@ class GuardarBorradoresCalificacionesService
                         }
 
                         $notaFinal =
-                            (float) $notaFinal;
+                            round((float) $notaFinal, 0, PHP_ROUND_HALF_UP);
 
                         $notaMinima =
                             (float)

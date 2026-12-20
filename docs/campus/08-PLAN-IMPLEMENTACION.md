@@ -63,7 +63,35 @@ Nota: A contiene 4 migraciones; B 5; C 5; D 8; E 15; F 3; G 3. Índices de FK co
 - Cuando ambas partes aprueben, aplicar primero a base MySQL de prueba aislada con esquema anterior reproducible; verificar migra adelante, restricciones, down/reaplicación solo en dicha base. Verificar que datos del esquema anterior permanecen. Solicitar aprobación separada antes de aplicar mediante php artisan migrate a la base de trabajo con respaldo. No migrate:fresh.
 - Entregar resumen de archivos, dependencias, resultados reales y pruebas omitidas; conservar evidencias de revisión. No declarar probado lo que no se ejecutó.
 
+## Cierre de las etapas 0 y 1 — 19 de diciembre de 2026
+
+Los siete bloques A–G están implementados y validados estructuralmente en ambas bases MySQL 8.0.30. La auditoría confirmó la coincidencia del esquema con el diccionario aprobado y entre `system_edma` y `system_edma_testing`, sin migraciones pendientes.
+
+| Indicador | Resultado en cada base |
+|---|---:|
+| Tablas totales (incluida migrations) | 82 |
+| Migraciones registradas | 86 |
+| Tablas nuevas del Campus | 42 |
+| Migraciones nuevas del Campus | 43 |
+| Columnas en tablas nuevas | 417 |
+| Claves foráneas nuevas | 90 |
+| Restricciones únicas adicionales a las PK | 29 |
+| Índices secundarios no únicos | 88 |
+| Restricciones CHECK activas | 66 |
+
+Se conserva la columna adicional `periodos_academicos.dias_acceso_post_cierre`. H01 (historial de estados de matrícula), H02 (redondeo oficial) y H03 (aislamiento de pruebas) están corregidos y aprobados. Las pruebas funcionales específicas de H01 y H02 finalizaron con 2 pruebas, 526 aserciones y cero errores. El archivo `tests/Feature/CampusCorreccionesH01H02Test.php` es reutilizable; utiliza datos ficticios dentro de transacciones de prueba revertidas y verifica la conservación de los recuentos preexistentes.
+
+La cuenta local exclusiva `edma_testing` dispone de permisos limitados a `system_edma_testing`; su acceso a `system_edma` está denegado. Antes de cada prueba que pueda escribir, verificar el destino con SELECT DATABASE(), la identidad con CURRENT_USER(), el aislamiento y la configuración efectiva; conservar el esquema aplicado y utilizar transacciones de datos reversibles.
+
+**Estado:** implementación estructural completada y aprobada. Las funcionalidades del Campus todavía requieren desarrollo y pruebas; continuar con la etapa 2 únicamente dentro del alcance expresamente autorizado.
+
 ## Etapa 2 — servicios, políticas y pruebas de negocio (posterior, por bloque)
+
+Pendientes técnicos obligatorios de la auditoría:
+
+- **H04:** implementar y probar consultas históricas autorizadas que requieran `withTrashed()`, comprobando la pertenencia y los permisos de acceso por contexto.
+- **H05:** proteger los metadatos privados de archivos mediante recursos y respuestas controladas, y políticas de autorización por contexto, antes de exponer información del Campus.
+
 1. Infraestructura: creación idempotente, preparación, inicio y cierre/archivo por fechas, pertenencia y copia.
 2. Recursos: upload/descarga privada, tipos, límites configurables, archivos inmutables y anuncio programado.
 3. Calificaciones: consolidar/publish/unpublish, manual override, notas pendientes/exoneradas, reporte parcial/final, independencia oficial.

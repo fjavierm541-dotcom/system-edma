@@ -54,7 +54,11 @@ class Kernel extends HttpKernel
      */
     protected $middlewareAliases = [
         'auth' => \App\Http\Middleware\Authenticate::class,
+        'campus.auth' => \App\Http\Middleware\AuthenticateCampus::class,
         'password.change.required' => \App\Http\Middleware\ForzarCambioPassword::class,
+        'campus.password.change.required' => \App\Http\Middleware\ForzarCambioPasswordCampus::class,
+        'campus.rol' => \App\Http\Middleware\VerificarRolCampus::class,
+        'credential.current' => \App\Http\Middleware\VerificarCredencialVigente::class,
         'rol' => \App\Http\Middleware\VerificarRol::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,
         'auth.session' => \Illuminate\Session\Middleware\AuthenticateSession::class,

@@ -226,4 +226,12 @@ class User extends Authenticatable
             ->where('nombre', $rol)
             ->exists();
     }
+
+    public function tieneRolActivo(string $rol): bool
+    {
+        return $this->roles()
+            ->where('nombre', $rol)
+            ->where('roles.activo', true)
+            ->exists();
+    }
 }

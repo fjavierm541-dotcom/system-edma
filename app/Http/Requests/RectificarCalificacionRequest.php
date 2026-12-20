@@ -22,7 +22,7 @@ class RectificarCalificacionRequest extends FormRequest
 
             'nota_final' => [
                 'nullable',
-                'integer',
+                'numeric',
                 'min:0',
                 'max:100',
             ],
@@ -45,8 +45,8 @@ class RectificarCalificacionRequest extends FormRequest
             'tipo_resultado.in' =>
                 'El resultado seleccionado no es válido.',
 
-            'nota_final.integer' =>
-    'La nueva nota debe ser un número entero.',
+            'nota_final.numeric' =>
+                'La nueva nota debe ser un valor numérico.',
 
             'nota_final.min' =>
                 'La nueva nota no puede ser menor que 0.',

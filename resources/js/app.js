@@ -1,4 +1,5 @@
 import './bootstrap';
+import './auth/codigo-edma';
 
 /* Bootstrap 5 */
 import 'bootstrap/dist/css/bootstrap.min.css';
@@ -11,6 +12,9 @@ import '../css/app.css';
 
 /* EDMA Portal */
 import './portal/portal';
+
+/* EDMA Campus */
+import './campus/campus';
 
 /* EDMA Website */
 import './website/programs-home';

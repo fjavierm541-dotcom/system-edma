@@ -34,3 +34,34 @@ La enumeración exacta del diccionario da 17 columnas en aula_evaluaciones y 12 
 ## 17 de diciembre de 2026 — redondeo de la calificación final oficial
 
 - Al registrar la calificación final oficial, Laravel debe redondear al entero más próximo con `round($nota, 0, PHP_ROUND_HALF_UP)` (80.49 → 80 y 80.50 → 81). Se conserva `calificaciones_finales.nota_final` como `DECIMAL(5,2)` y cada actividad del Campus conserva su precisión. La actualización del módulo oficial queda pendiente.
+
+## 19 de diciembre de 2026 — cierre de la implementación estructural
+
+- Los siete bloques A–G (infraestructura, recursos, calificaciones, tareas, evaluaciones, asistencia y foros) quedaron implementados y validados estructuralmente en `system_edma` y `system_edma_testing`, con MySQL 8.0.30. La auditoría confirmó coincidencia con el diccionario aprobado y ausencia de migraciones pendientes.
+- Inventario al cierre en cada base: 82 tablas totales, incluida `migrations`, y 86 migraciones registradas. El Campus aporta 42 tablas, 43 migraciones incrementales, 417 columnas en las tablas nuevas y la columna adicional `periodos_academicos.dias_acceso_post_cierre`, 90 claves foráneas, 29 restricciones únicas adicionales a las PK, 88 índices secundarios no únicos y 66 restricciones CHECK activas.
+- H01 corregido: `HistorialEstadoMatricula` representa su tabla y relaciones correctas; el historial de cambios de grupo permanece independiente. H02 corregido: el registro y la rectificación de calificaciones oficiales aplican `PHP_ROUND_HALF_UP` antes de determinar el resultado, conservando `DECIMAL(5,2)`, el historial y la precisión de las puntuaciones del Campus. H03 corregido: la cuenta MySQL exclusiva `edma_testing`, restringida a la base `system_edma_testing` y al host local, carece de permisos de acceso a `system_edma`, de privilegios globales efectivos y de GRANT OPTION. Sus credenciales permanecen en `.env.testing`, excluido de Git.
+- Pruebas funcionales específicas de H01 y H02 aprobadas: 2 pruebas, 526 aserciones y cero errores. Archivo reutilizable: `tests/Feature/CampusCorreccionesH01H02Test.php`. Se ejecutaron sobre `system_edma_testing` con datos ficticios, transacciones revertidas y verificación de los recuentos preexistentes.
+- H04 permanece como pendiente técnico obligatorio: implementar y probar consultas históricas autorizadas que requieran `withTrashed()`, preservando las restricciones de acceso por contexto. H05 permanece como pendiente técnico obligatorio: proteger los metadatos privados de archivos mediante recursos, respuestas controladas y políticas de autorización antes de exponer información del Campus.
+- La implementación estructural está completada y aprobada. Los servicios, permisos, interfaces y reglas funcionales del Campus todavía requieren desarrollo y pruebas específicas; el cierre estructural no constituye aprobación funcional de dichos módulos.
+
+## 20 de diciembre de 2026 — base visual y navegación
+
+- Campus EDMA dispone de un layout Blade propio para Docente y Estudiante, visualmente independiente del Portal, pero reutiliza la sesión, autenticación, roles, identidad institucional, Bootstrap 5 y Bootstrap Icons existentes.
+- La navegación base contiene Inicio, Mis aulas, Asignaciones y Calendario. En esta etapa son vistas provisionales sin consultas ni datos académicos; no habilitan módulos funcionales.
+- El acceso inicial utiliza el prefijo autenticado `/campus-edma` porque `/campus` permanece reservado para la página pública institucional existente. El menú de usuario concentra Mi perfil, EDMA Portal y Cerrar sesión.
+- Las rutas requieren autenticación, cambio de contraseña completado y rol Docente o Estudiante. La autorización contextual de aulas y recursos se implementará con cada módulo; no se considera resuelta por el rol general.
+
+## 20 de diciembre de 2026 — corrección de autenticación independiente
+
+- **Corrección explícita de la decisión anterior:** compartir usuarios, credenciales y proveedor de autenticación no implica compartir la autenticación activa. EDMA Portal usa el guard `web` y EDMA Campus usa el guard `campus`; ambos pueden mantener cuentas diferentes simultáneamente en el mismo navegador.
+- El Campus posee login, logout, cambio obligatorio de contraseña, redirección pendiente y páginas de error propios. Una ruta Campus sin autenticación dirige únicamente a `campus.login`.
+- El acceso Campus se limita inicialmente a usuarios activos con rol Docente o Estudiante. Un rol general no sustituye las futuras autorizaciones contextuales de aulas y recursos.
+- Cerrar sesión en un entorno elimina únicamente el estado de su guard. La sesión y el token CSRF se rotan sin eliminar el estado autenticado del otro guard.
+- EDMA Portal permanece como enlace explícito en el menú del Campus; el enlace no transfiere ni inicia autenticación.
+
+## 20 de diciembre de 2026 — credenciales compartidas y sesiones previas
+
+- Portal y Campus utilizan exclusivamente `users.password` y `users.debe_cambiar_password` como estado compartido de credenciales. No existe un indicador de cambio separado por entorno.
+- Cambiar la contraseña temporal en cualquiera de los entornos actualiza la contraseña común y establece `debe_cambiar_password = false`; el otro entorno acepta la contraseña nueva y no vuelve a solicitar el cambio.
+- El restablecimiento administrativo actualiza la contraseña común y establece `debe_cambiar_password = true`; ambos entornos reconocen nuevamente la obligación.
+- Para evitar que una sesión autenticada con una contraseña anterior permanezca abierta, cada guard registra el hash vigente en su sesión. Ante una modificación o restablecimiento, se cierra únicamente el guard desactualizado en su siguiente solicitud. La sesión independiente del otro guard y sus datos no se eliminan.

@@ -5,14 +5,14 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class HistorialCambioGrupoMatricula extends Model
+class HistorialEstadoMatricula extends Model
 {
-    protected $table = 'historial_cambios_grupo_matricula';
+    protected $table = 'historial_estados_matricula';
 
     protected $fillable = [
         'matricula_id',
-        'grupo_anterior_id',
-        'grupo_nuevo_id',
+        'estado_anterior',
+        'estado_nuevo',
         'motivo',
         'cambiado_por',
         'cambiado_at',
@@ -27,22 +27,6 @@ class HistorialCambioGrupoMatricula extends Model
         return $this->belongsTo(
             Matricula::class,
             'matricula_id'
-        );
-    }
-
-    public function grupoAnterior(): BelongsTo
-    {
-        return $this->belongsTo(
-            Grupo::class,
-            'grupo_anterior_id'
-        );
-    }
-
-    public function grupoNuevo(): BelongsTo
-    {
-        return $this->belongsTo(
-            Grupo::class,
-            'grupo_nuevo_id'
         );
     }
 

@@ -3,6 +3,8 @@
 namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -25,6 +27,19 @@ class Handler extends ExceptionHandler
     {
         $this->reportable(function (Throwable $e) {
             //
+        });
+
+        $this->renderable(function (HttpExceptionInterface $exception, Request $request) {
+            $status = $exception->getStatusCode();
+
+            if (
+                in_array($status, [403, 404], true)
+                && ($request->is('campus-edma') || $request->is('campus-edma/*'))
+            ) {
+                return response()->view('errors.campus', ['status' => $status], $status);
+            }
+
+            return null;
         });
     }
 }

@@ -72,7 +72,7 @@ class RectificarCalificacionService
             }
 
             $notaNueva =
-                (float) $datos['nota_final'];
+                round((float) $datos['nota_final'], 0, PHP_ROUND_HALF_UP);
 
             $notaMinima =
                 (float)

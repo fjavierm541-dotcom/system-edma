@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\Auth\CambiarPasswordController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Campus\InicioCampusController;
+use App\Http\Controllers\Campus\Auth\CambiarPasswordCampusController;
+use App\Http\Controllers\Campus\Auth\LoginCampusController;
 
 /*
 |--------------------------------------------------------------------------
@@ -180,7 +183,7 @@ Route::middleware('guest')
 |--------------------------------------------------------------------------
 */
 
-Route::middleware('auth')
+Route::middleware(['auth', 'credential.current:web'])
     ->group(function () {
 
         /*
@@ -235,6 +238,7 @@ Route::middleware('auth')
 
 Route::middleware([
         'auth',
+        'credential.current:web',
         'password.change.required',
     ])
     ->prefix('portal')
@@ -1298,6 +1302,68 @@ Route::get(
     '/campus',
     [WebsiteController::class, 'campus']
 )->name('website.campus');
+
+
+/*
+|--------------------------------------------------------------------------
+| EDMA CAMPUS
+|--------------------------------------------------------------------------
+|
+| Entorno visual independiente del Portal. En esta etapa las vistas no
+| consultan informacion academica; solo validan layout y navegacion base.
+|
+*/
+
+Route::prefix('campus-edma')
+    ->name('campus.')
+    ->group(function () {
+        Route::middleware('guest:campus')->group(function () {
+            Route::get('/login', [LoginCampusController::class, 'create'])
+                ->name('login');
+
+            Route::post('/login', [LoginCampusController::class, 'store'])
+                ->name('login.store');
+        });
+
+        Route::middleware([
+                'campus.auth',
+                'credential.current:campus',
+                'campus.rol:Docente,Estudiante',
+            ])
+            ->group(function () {
+                Route::get('/cambiar-password', [CambiarPasswordCampusController::class, 'edit'])
+                    ->name('password.edit');
+
+                Route::put('/cambiar-password', [CambiarPasswordCampusController::class, 'update'])
+                    ->name('password.update');
+
+                Route::post('/logout', [LoginCampusController::class, 'destroy'])
+                    ->name('logout');
+            });
+
+        Route::middleware([
+                'campus.auth',
+                'credential.current:campus',
+                'campus.rol:Docente,Estudiante',
+                'campus.password.change.required',
+            ])
+            ->group(function () {
+                Route::get('/', [InicioCampusController::class, 'inicio'])
+                    ->name('inicio');
+
+                Route::get('/mis-aulas', [InicioCampusController::class, 'aulas'])
+                    ->name('aulas');
+
+                Route::get('/asignaciones', [InicioCampusController::class, 'asignaciones'])
+                    ->name('asignaciones');
+
+                Route::get('/calendario', [InicioCampusController::class, 'calendario'])
+                    ->name('calendario');
+
+                Route::view('/perfil', 'campus.perfil')
+                    ->name('perfil');
+            });
+    });
 
 
 /*

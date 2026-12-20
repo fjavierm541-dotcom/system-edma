@@ -3,25 +3,24 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\Seguridad\NormalizarCodigoEdmaService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 class LoginController extends Controller
 {
-    /**
-     * Mostrar formulario de inicio de sesión.
-     */
-    public function create()
+    public function create(): View
     {
         return view('auth.login');
     }
 
-    /**
-     * Procesar inicio de sesión.
-     */
-    public function store(Request $request)
-    {
+    public function store(
+        Request $request,
+        NormalizarCodigoEdmaService $normalizador
+    ): RedirectResponse {
         $credentials = $request->validate([
             'username' => ['required', 'string'],
             'password' => ['required', 'string'],
@@ -30,230 +29,40 @@ class LoginController extends Controller
             'password.required' => 'Ingrese su contraseña.',
         ]);
 
-        /*
-        |--------------------------------------------------------------------------
-        | Normalizar Código EDMA
-        |--------------------------------------------------------------------------
-        |
-        | El usuario puede ingresar:
-        |
-        | 20260005
-        | 2026-0005
-        | EDMA-2026-0005
-        |
-        | DOC20260002
-        | DOC-2026-0002
-        | EDMA-DOC-2026-0002
-        |
-        | EMP20260004
-        | EMP-2026-0004
-        | EDMA-EMP-2026-0004
-        |
-        */
-
-        $codigoEdma = $this->normalizarCodigoEdma(
-            $credentials['username']
-        );
-
-        /*
-        |--------------------------------------------------------------------------
-        | Intentar autenticación
-        |--------------------------------------------------------------------------
-        */
-
-        if (! Auth::attempt([
-            'username' => $codigoEdma,
+        if (! Auth::guard('web')->attempt([
+            'username' => $normalizador->ejecutar($credentials['username']),
             'password' => $credentials['password'],
             'activo' => true,
         ])) {
-
             throw ValidationException::withMessages([
                 'username' => 'El código EDMA o la contraseña son incorrectos.',
             ]);
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Regenerar sesión
-        |--------------------------------------------------------------------------
-        */
-
         $request->session()->regenerate();
 
-        $user = Auth::user();
-
-        /*
-        |--------------------------------------------------------------------------
-        | Registrar último acceso
-        |--------------------------------------------------------------------------
-        */
+        $user = Auth::guard('web')->user();
 
         $user->update([
             'ultimo_acceso_at' => now(),
         ]);
 
-        /*
-        |--------------------------------------------------------------------------
-        | Redirigir al portal
-        |--------------------------------------------------------------------------
-        */
+        $request->session()->put('password_hash_web', $user->getAuthPassword());
 
-        return redirect()->intended(
-            route('portal.inicio')
-        );
+        return redirect()->intended(route('portal.inicio'));
     }
 
-    /**
-     * Normalizar el Código EDMA ingresado.
-     */
-    private function normalizarCodigoEdma(string $codigo): string
+    public function destroy(Request $request): RedirectResponse
     {
-        /*
-        |--------------------------------------------------------------------------
-        | Limpiar entrada
-        |--------------------------------------------------------------------------
-        */
+        Auth::guard('web')->logout();
+        $request->session()->forget('password_hash_web');
 
-        $codigo = strtoupper(
-            trim($codigo)
-        );
-
-        /*
-         * Eliminamos espacios y guiones.
-         *
-         * Ejemplo:
-         * EDMA-DOC-2026-0002
-         * →
-         * EDMADOC20260002
-         */
-
-        $codigo = str_replace(
-            [' ', '-'],
-            '',
-            $codigo
-        );
-
-        /*
-        |--------------------------------------------------------------------------
-        | Eliminar prefijo EDMA si fue escrito
-        |--------------------------------------------------------------------------
-        */
-
-        if (str_starts_with($codigo, 'EDMA')) {
-            $codigo = substr(
-                $codigo,
-                4
-            );
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Docente
-        |--------------------------------------------------------------------------
-        |
-        | Entrada:
-        | DOC20260002
-        |
-        | Resultado:
-        | EDMA-DOC-2026-0002
-        |
-        */
-
-        if (preg_match(
-            '/^DOC(\d{4})(\d{4})$/',
-            $codigo,
-            $coincidencias
-        )) {
-
-            return sprintf(
-                'EDMA-DOC-%s-%s',
-                $coincidencias[1],
-                $coincidencias[2]
-            );
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Empleado / Administrador
-        |--------------------------------------------------------------------------
-        |
-        | Entrada:
-        | EMP20260004
-        |
-        | Resultado:
-        | EDMA-EMP-2026-0004
-        |
-        */
-
-        if (preg_match(
-            '/^EMP(\d{4})(\d{4})$/',
-            $codigo,
-            $coincidencias
-        )) {
-
-            return sprintf(
-                'EDMA-EMP-%s-%s',
-                $coincidencias[1],
-                $coincidencias[2]
-            );
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Estudiante
-        |--------------------------------------------------------------------------
-        |
-        | Entrada:
-        | 20260005
-        |
-        | Resultado:
-        | EDMA-2026-0005
-        |
-        */
-
-        if (preg_match(
-            '/^(\d{4})(\d{4})$/',
-            $codigo,
-            $coincidencias
-        )) {
-
-            return sprintf(
-                'EDMA-%s-%s',
-                $coincidencias[1],
-                $coincidencias[2]
-            );
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Formato no reconocido
-        |--------------------------------------------------------------------------
-        |
-        | Devolvemos un valor que no podrá coincidir con ningún usuario.
-        | El mensaje mostrado seguirá siendo genérico para no revelar
-        | información sobre cuentas existentes.
-        |
-        */
-
-        return '__CODIGO_EDMA_INVALIDO__';
-    }
-
-    /**
-     * Cerrar sesión.
-     */
-    public function destroy(Request $request)
-    {
-        Auth::logout();
-
-        $request->session()->invalidate();
-
+        // Rotar la sesión preserva la autenticación del guard Campus.
+        $request->session()->regenerate();
         $request->session()->regenerateToken();
 
         return redirect()
             ->route('login')
-            ->with(
-                'success',
-                'Sesión cerrada correctamente.'
-            );
+            ->with('success', 'Sesión cerrada correctamente.');
     }
 }

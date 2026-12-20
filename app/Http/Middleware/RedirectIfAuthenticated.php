@@ -21,6 +21,10 @@ class RedirectIfAuthenticated
 
         foreach ($guards as $guard) {
             if (Auth::guard($guard)->check()) {
+                if ($guard === 'campus') {
+                    return redirect()->route('campus.inicio');
+                }
+
                 return redirect(RouteServiceProvider::HOME);
             }
         }
