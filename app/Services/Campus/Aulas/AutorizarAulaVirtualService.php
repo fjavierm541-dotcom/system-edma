@@ -11,32 +11,12 @@ class AutorizarAulaVirtualService
 {
     public function __construct(
         private readonly ResolverActorCampusService $resolver
-    ) {
-    }
+    ) {}
 
     public function puedeVer(User $user, AulaVirtual $aula): bool
     {
-        $docente = $this->resolver->docente($user);
-
-        if ($docente) {
-            $asignacionActual = GrupoDocente::query()
-                ->where('grupo_id', $aula->grupo_id)
-                ->where('docente_id', $docente->id)
-                ->where('activo', true)
-                ->whereHas('grupo')
-                ->exists();
-
-            if ($asignacionActual) {
-                return true;
-            }
-
-            if ($aula->estado === 'archivada') {
-                return GrupoDocente::query()
-                    ->where('grupo_id', $aula->grupo_id)
-                    ->where('docente_id', $docente->id)
-                    ->where('activo', false)
-                    ->exists();
-            }
+        if ($this->puedeVerComoDocente($user, $aula)) {
+            return true;
         }
 
         $estudiante = $this->resolver->estudiante($user);
@@ -56,6 +36,33 @@ class AutorizarAulaVirtualService
             ->exists();
     }
 
+    public function puedeVerComoDocente(User $user, AulaVirtual $aula): bool
+    {
+        $docente = $this->resolver->docente($user);
+
+        if (! $docente) {
+            return false;
+        }
+
+        $asignacionActual = GrupoDocente::query()
+            ->where('grupo_id', $aula->grupo_id)
+            ->where('docente_id', $docente->id)
+            ->where('activo', true)
+            ->whereHas('grupo')
+            ->exists();
+
+        if ($asignacionActual) {
+            return true;
+        }
+
+        return $aula->estado === 'archivada'
+            && GrupoDocente::query()
+                ->where('grupo_id', $aula->grupo_id)
+                ->where('docente_id', $docente->id)
+                ->where('activo', false)
+                ->exists();
+    }
+
     public function puedeGestionar(User $user, AulaVirtual $aula): bool
     {
         $docente = $this->resolver->docente($user);
@@ -70,6 +77,12 @@ class AutorizarAulaVirtualService
             ->where('activo', true)
             ->whereHas('grupo')
             ->exists();
+    }
+
+    public function puedeGestionarSecciones(User $user, AulaVirtual $aula): bool
+    {
+        return in_array($aula->estado, ['preparacion', 'activa'], true)
+            && $this->puedeGestionar($user, $aula);
     }
 
     private function estadoVisibleParaEstudiante(AulaVirtual $aula): bool

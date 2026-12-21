@@ -324,6 +324,17 @@
         var(--edma-blue-light);
 }
 
+.edma-trust-card:nth-child(5)
+.edma-trust-card__icon {
+    background: linear-gradient(135deg, var(--edma-orange), #ef9b2d);
+}
+
+.edma-trust-card--wide {
+    grid-column: 1 / -1;
+
+    min-height: 205px;
+}
+
 .edma-trust-card:hover
 .edma-trust-card__icon {
     transform:
@@ -378,7 +389,7 @@
 
     color: var(--edma-blue);
 
-    font-size: 1.02rem;
+    font-size: 1.25rem;
 
     font-weight: 850;
 }
@@ -388,7 +399,7 @@
 
     color: var(--edma-text-muted);
 
-    font-size: 0.72rem;
+    font-size: 1rem;
 
     line-height: 1.65;
 }
@@ -486,5 +497,9 @@
 
     .edma-trust-card {
         min-height: 235px;
+    }
+
+    .edma-trust-card--wide {
+        grid-column: auto;
     }
 }

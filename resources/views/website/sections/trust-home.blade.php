@@ -207,6 +207,47 @@
 
                 </article>
 
+
+                {{-- Speaking Club --}}
+                <article
+                    class="edma-trust-card edma-trust-card--wide edma-reveal"
+                    data-reveal="right"
+                    style="--reveal-delay: 360ms;"
+                >
+
+                    <div class="edma-trust-card__top">
+
+                        <span class="edma-trust-card__number">
+                            05
+                        </span>
+
+                        <span class="edma-trust-card__icon">
+                            <i class="bi bi-chat-heart-fill"></i>
+                        </span>
+
+                    </div>
+
+                    <div class="edma-trust-card__content">
+
+                        <h3>
+                            Membresía para Speaking Club
+                        </h3>
+
+                        <p>
+                            Un espacio para fortalecer la expresión oral,
+                            practicar conversaciones en inglés y desarrollar
+                            mayor confianza al comunicarse.
+                        </p>
+
+                    </div>
+
+                    <span
+                        class="edma-trust-card__line"
+                        aria-hidden="true"
+                    ></span>
+
+                </article>
+
             </div>
 
         </div>

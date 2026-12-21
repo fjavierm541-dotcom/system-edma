@@ -1,0 +1,66 @@
+/*
+|--------------------------------------------------------------------------
+| Legibilidad de EDMA Web
+|--------------------------------------------------------------------------
+| Esta capa está limitada al layout institucional. Portal y Campus usan
+| layouts propios y no reciben estos ajustes tipográficos.
+*/
+
+.edma-website-page main p {
+    font-size: clamp(1rem, 0.97rem + 0.12vw, 1.1rem);
+    line-height: 1.72;
+}
+
+.edma-website-page main article h3,
+.edma-website-page main [class*="feature"] h3,
+.edma-website-page main [class*="pillar"] h3 {
+    font-size: clamp(1.15rem, 1.1rem + 0.18vw, 1.35rem);
+    line-height: 1.3;
+}
+
+.edma-website-page main button,
+.edma-website-page main .edma-button,
+.edma-website-page main [class$="__button"],
+.edma-website-page main [class$="__primary"],
+.edma-website-page main [class$="__secondary"] {
+    font-size: clamp(0.95rem, 0.93rem + 0.08vw, 1rem);
+}
+
+.edma-website-page .edma-navbar .edma-button {
+    font-size: 0.95rem;
+}
+
+.edma-website-page main small,
+.edma-website-page main [class$="__label"],
+.edma-website-page main [class$="__eyebrow"] {
+    line-height: 1.45;
+}
+
+/* Las fichas y modales de Programas deben poder leerse sin reducir el zoom. */
+.edma-website-page .edma-program-card__description,
+.edma-website-page .edma-level-detail__main p,
+.edma-website-page .edma-program-modal__header p {
+    font-size: 1rem;
+    line-height: 1.7;
+}
+
+.edma-website-page .edma-program-modal .modal-dialog,
+.edma-website-page .edma-program-modal .modal-content {
+    max-height: calc(100dvh - 2rem);
+}
+
+.edma-website-page .edma-modal-level-path {
+    max-height: calc(100dvh - 360px);
+    overscroll-behavior: contain;
+}
+
+@media (max-width: 767.98px) {
+    .edma-website-page .edma-program-modal .modal-dialog,
+    .edma-website-page .edma-program-modal .modal-content {
+        max-height: calc(100dvh - 1rem);
+    }
+
+    .edma-website-page .edma-modal-level-path {
+        max-height: calc(100dvh - 330px);
+    }
+}

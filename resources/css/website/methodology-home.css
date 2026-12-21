@@ -300,6 +300,19 @@
     gap: 0;
 }
 
+.edma-methodology-home__skills-intro {
+    margin: 0 0 1rem;
+    padding: 0 0 1.2rem;
+
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+
+    color: rgba(255, 255, 255, 0.82);
+
+    font-size: 1.08rem;
+    font-weight: 700;
+    line-height: 1.65;
+}
+
 .edma-methodology-skill {
     position: relative;
 
@@ -323,7 +336,7 @@
         padding-left var(--edma-transition-normal);
 }
 
-.edma-methodology-skill:first-child {
+.edma-methodology-home__skills-intro + .edma-methodology-skill {
     border-top:
         1px solid rgba(255, 255, 255, 0.11);
 }
@@ -388,7 +401,7 @@
 
     color: var(--edma-white);
 
-    font-size: 1rem;
+    font-size: 1.3rem;
     font-weight: 800;
 }
 
@@ -399,8 +412,8 @@
 
     color: rgba(255, 255, 255, 0.56);
 
-    font-size: 0.76rem;
-    line-height: 1.65;
+    font-size: 1rem;
+    line-height: 1.7;
 }
 
 
@@ -411,7 +424,7 @@
 .edma-methodology-home__footer {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
 
     gap: 2rem;
 

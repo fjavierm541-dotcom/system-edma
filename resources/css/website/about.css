@@ -1934,3 +1934,16 @@
         min-height: 350px;
     }
 }
+/* Orden solicitado: identidad institucional antes de quiénes somos. */
+.edma-about-sections-order {
+    display: flex;
+    flex-direction: column;
+}
+
+.edma-about-sections-order .edma-about-purpose {
+    order: 1;
+}
+
+.edma-about-sections-order .edma-about-intro {
+    order: 2;
+}

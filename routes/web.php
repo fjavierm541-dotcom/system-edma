@@ -12,6 +12,15 @@ use App\Http\Controllers\Auth\CambiarPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Campus\InicioCampusController;
 use App\Http\Controllers\Campus\AulaCampusController;
+use App\Http\Controllers\Campus\AulaSeccionCampusController;
+use App\Http\Controllers\Campus\CalificacionCampusController;
+use App\Http\Controllers\Campus\RecursoCampusController;
+use App\Http\Controllers\Campus\TareaCampusController;
+use App\Http\Controllers\Campus\EvaluacionCampusController;
+use App\Http\Controllers\Campus\AsistenciaCampusController;
+use App\Http\Controllers\Campus\ForoCampusController;
+use App\Http\Controllers\Campus\CalendarioCampusController;
+use App\Http\Controllers\Campus\ReporteCampusController;
 use App\Http\Controllers\Campus\Auth\CambiarPasswordCampusController;
 use App\Http\Controllers\Campus\Auth\LoginCampusController;
 
@@ -1358,11 +1367,141 @@ Route::prefix('campus-edma')
                 Route::get('/aulas/{aulaVirtual}', [AulaCampusController::class, 'show'])
                     ->name('aulas.show');
 
+                Route::get('/aulas/{aulaVirtual}/contenidos', [AulaCampusController::class, 'contenidos'])
+                    ->name('aulas.contenidos');
+
+                Route::post('/aulas/{aulaVirtual}/secciones', [AulaSeccionCampusController::class, 'store'])
+                    ->name('aulas.secciones.store');
+
+                Route::put('/aulas/{aulaVirtual}/secciones/reordenar', [AulaSeccionCampusController::class, 'reordenar'])
+                    ->name('aulas.secciones.reordenar');
+
+                Route::put('/aulas/{aulaVirtual}/secciones/{aulaSeccion}', [AulaSeccionCampusController::class, 'update'])
+                    ->name('aulas.secciones.update');
+
+                Route::patch('/aulas/{aulaVirtual}/secciones/{aulaSeccion}/estado', [AulaSeccionCampusController::class, 'cambiarEstado'])
+                    ->name('aulas.secciones.estado');
+
+                Route::delete('/aulas/{aulaVirtual}/secciones/{aulaSeccion}', [AulaSeccionCampusController::class, 'destroy'])
+                    ->name('aulas.secciones.destroy');
+
+                Route::post('/aulas/{aulaVirtual}/secciones/{aulaSeccion}/materiales', [RecursoCampusController::class, 'storeMaterial'])
+                    ->name('aulas.materiales.store');
+                Route::put('/aulas/{aulaVirtual}/secciones/{aulaSeccion}/materiales/{aulaContenido}', [RecursoCampusController::class, 'updateMaterial'])
+                    ->name('aulas.materiales.update');
+                Route::patch('/aulas/{aulaVirtual}/materiales/{aulaContenido}/estado', [RecursoCampusController::class, 'estadoMaterial'])
+                    ->name('aulas.materiales.estado');
+                Route::get('/aulas/{aulaVirtual}/materiales/{aulaContenido}/archivo', [RecursoCampusController::class, 'descargarMaterial'])
+                    ->name('aulas.materiales.descargar');
+
+                Route::post('/aulas/{aulaVirtual}/anuncios', [RecursoCampusController::class, 'storeAnuncio'])
+                    ->name('aulas.anuncios.store');
+                Route::put('/aulas/{aulaVirtual}/anuncios/{aulaAnuncio}', [RecursoCampusController::class, 'updateAnuncio'])
+                    ->name('aulas.anuncios.update');
+                Route::patch('/aulas/{aulaVirtual}/anuncios/{aulaAnuncio}/estado', [RecursoCampusController::class, 'estadoAnuncio'])
+                    ->name('aulas.anuncios.estado');
+
+                Route::get('/aulas/{aulaVirtual}/calificaciones', [CalificacionCampusController::class, 'index'])
+                    ->name('aulas.calificaciones');
+                Route::post('/aulas/{aulaVirtual}/bloques', [CalificacionCampusController::class, 'storeBloque'])
+                    ->name('aulas.bloques.store');
+                Route::put('/aulas/{aulaVirtual}/bloques/{aulaBloque}', [CalificacionCampusController::class, 'updateBloque'])
+                    ->name('aulas.bloques.update');
+                Route::post('/aulas/{aulaVirtual}/secciones/{aulaSeccion}/actividades', [CalificacionCampusController::class, 'storeActividad'])
+                    ->name('aulas.actividades.store');
+                Route::put('/aulas/{aulaVirtual}/secciones/{aulaSeccion}/actividades/{aulaActividad}', [CalificacionCampusController::class, 'updateActividad'])
+                    ->name('aulas.actividades.update');
+                Route::patch('/aulas/{aulaVirtual}/actividades/{aulaActividad}/estado', [CalificacionCampusController::class, 'estadoActividad'])
+                    ->name('aulas.actividades.estado');
+                Route::put('/aulas/{aulaVirtual}/actividades/{aulaActividad}/matriculas/{matricula}/calificacion', [CalificacionCampusController::class, 'guardarNota'])
+                    ->name('aulas.calificaciones.guardar');
+                Route::patch('/aulas/{aulaVirtual}/calificaciones/{aulaCalificacion}/publicacion', [CalificacionCampusController::class, 'publicarNota'])
+                    ->name('aulas.calificaciones.publicar');
+
+                Route::get('/aulas/{aulaVirtual}/asignaciones', [TareaCampusController::class, 'index'])
+                    ->name('aulas.tareas');
+                Route::post('/aulas/{aulaVirtual}/secciones/{aulaSeccion}/tareas', [TareaCampusController::class, 'store'])
+                    ->name('aulas.tareas.store');
+                Route::get('/aulas/{aulaVirtual}/tareas/{aulaTarea}', [TareaCampusController::class, 'show'])
+                    ->name('aulas.tareas.show');
+                Route::put('/aulas/{aulaVirtual}/secciones/{aulaSeccion}/tareas/{aulaTarea}', [TareaCampusController::class, 'update'])
+                    ->name('aulas.tareas.update');
+                Route::patch('/aulas/{aulaVirtual}/tareas/{aulaTarea}/estado', [TareaCampusController::class, 'estado'])
+                    ->name('aulas.tareas.estado');
+                Route::post('/aulas/{aulaVirtual}/tareas/{aulaTarea}/entrega', [TareaCampusController::class, 'entregar'])
+                    ->name('aulas.tareas.entregar');
+                Route::put('/aulas/{aulaVirtual}/entregas/{aulaVersion}/calificacion', [TareaCampusController::class, 'calificar'])
+                    ->name('aulas.tareas.calificar');
+                Route::patch('/aulas/{aulaVirtual}/entregas/{aulaVersion}/devolucion', [TareaCampusController::class, 'devolver'])
+                    ->name('aulas.tareas.devolver');
+                Route::get('/aulas/{aulaVirtual}/entregas/{aulaVersion}/archivos/{aulaEntregaArchivo}', [TareaCampusController::class, 'descargarArchivo'])
+                    ->name('aulas.tareas.archivos.descargar');
+
+                Route::get('/aulas/{aulaVirtual}/evaluaciones', [EvaluacionCampusController::class, 'index'])
+                    ->name('aulas.evaluaciones');
+                Route::post('/aulas/{aulaVirtual}/secciones/{aulaSeccion}/evaluaciones', [EvaluacionCampusController::class, 'store'])
+                    ->name('aulas.evaluaciones.store');
+                Route::get('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}', [EvaluacionCampusController::class, 'show'])
+                    ->name('aulas.evaluaciones.show');
+                Route::put('/aulas/{aulaVirtual}/secciones/{aulaSeccion}/evaluaciones/{aulaEvaluacion}', [EvaluacionCampusController::class, 'update'])
+                    ->name('aulas.evaluaciones.update');
+                Route::post('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}/preguntas', [EvaluacionCampusController::class, 'agregarPregunta'])
+                    ->name('aulas.evaluaciones.preguntas.store');
+                Route::patch('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}/estado', [EvaluacionCampusController::class, 'estado'])
+                    ->name('aulas.evaluaciones.estado');
+                Route::patch('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}/resultados', [EvaluacionCampusController::class, 'liberarResultados'])
+                    ->name('aulas.evaluaciones.resultados');
+                Route::post('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}/intentos', [EvaluacionCampusController::class, 'iniciar'])
+                    ->name('aulas.evaluaciones.iniciar');
+                Route::get('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}/intentos/{aulaIntento}', [EvaluacionCampusController::class, 'intento'])
+                    ->name('aulas.evaluaciones.intento');
+                Route::put('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}/intentos/{aulaIntento}/preguntas/{aulaPreguntaIntento}', [EvaluacionCampusController::class, 'guardarRespuesta'])
+                    ->name('aulas.evaluaciones.respuestas.guardar');
+                Route::post('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}/intentos/{aulaIntento}/finalizar', [EvaluacionCampusController::class, 'finalizar'])
+                    ->name('aulas.evaluaciones.finalizar');
+                Route::put('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}/respuestas/{aulaPreguntaIntento}/calificar', [EvaluacionCampusController::class, 'calificar'])
+                    ->name('aulas.evaluaciones.calificar');
+
+                Route::get('/aulas/{aulaVirtual}/asistencia', [AsistenciaCampusController::class, 'index'])
+                    ->name('aulas.asistencia');
+                Route::post('/aulas/{aulaVirtual}/asistencia', [AsistenciaCampusController::class, 'store'])
+                    ->name('aulas.asistencia.store');
+                Route::get('/aulas/{aulaVirtual}/asistencia/{aulaSesion}', [AsistenciaCampusController::class, 'show'])
+                    ->name('aulas.asistencia.show');
+                Route::put('/aulas/{aulaVirtual}/asistencia/{aulaSesion}', [AsistenciaCampusController::class, 'registrar'])
+                    ->name('aulas.asistencia.registrar');
+                Route::patch('/aulas/{aulaVirtual}/asistencia/{aulaSesion}/cancelar', [AsistenciaCampusController::class, 'cancelar'])
+                    ->name('aulas.asistencia.cancelar');
+
+                Route::get('/aulas/{aulaVirtual}/foros', [ForoCampusController::class, 'index'])
+                    ->name('aulas.foros');
+                Route::post('/aulas/{aulaVirtual}/secciones/{aulaSeccion}/foros', [ForoCampusController::class, 'store'])
+                    ->name('aulas.foros.store');
+                Route::get('/aulas/{aulaVirtual}/foros/{aulaForo}', [ForoCampusController::class, 'show'])
+                    ->name('aulas.foros.show');
+                Route::put('/aulas/{aulaVirtual}/secciones/{aulaSeccion}/foros/{aulaForo}', [ForoCampusController::class, 'update'])
+                    ->name('aulas.foros.update');
+                Route::patch('/aulas/{aulaVirtual}/foros/{aulaForo}/estado', [ForoCampusController::class, 'estado'])
+                    ->name('aulas.foros.estado');
+                Route::post('/aulas/{aulaVirtual}/foros/{aulaForo}/participaciones', [ForoCampusController::class, 'participar'])
+                    ->name('aulas.foros.participar');
+                Route::put('/aulas/{aulaVirtual}/foros/participaciones/{aulaParticipacion}', [ForoCampusController::class, 'editarParticipacion'])
+                    ->name('aulas.foros.participaciones.editar');
+                Route::patch('/aulas/{aulaVirtual}/foros/participaciones/{aulaParticipacion}/retirar', [ForoCampusController::class, 'retirarParticipacion'])
+                    ->name('aulas.foros.participaciones.retirar');
+                Route::patch('/aulas/{aulaVirtual}/foros/participaciones/{aulaParticipacion}/moderar', [ForoCampusController::class, 'moderar'])
+                    ->name('aulas.foros.participaciones.moderar');
+
                 Route::get('/asignaciones', [InicioCampusController::class, 'asignaciones'])
                     ->name('asignaciones');
 
-                Route::get('/calendario', [InicioCampusController::class, 'calendario'])
+                Route::get('/calendario', [CalendarioCampusController::class, 'index'])
                     ->name('calendario');
+
+                Route::get('/aulas/{aulaVirtual}/reportes', [ReporteCampusController::class, 'index'])
+                    ->name('aulas.reportes');
+                Route::get('/aulas/{aulaVirtual}/reportes/{tipo}.csv', [ReporteCampusController::class, 'exportar'])
+                    ->name('aulas.reportes.exportar');
 
                 Route::view('/perfil', 'campus.perfil')
                     ->name('perfil');

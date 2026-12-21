@@ -11,8 +11,8 @@
                 </span>
 
                 <h2 class="edma-methodology-home__title">
-                    Aprende inglés
-                    <span>usándolo desde el primer día.</span>
+                    Habilidades que se practican
+                    <span>en cada clase.</span>
                 </h2>
             </div>
 
@@ -68,6 +68,11 @@
 
             {{-- Habilidades --}}
             <div class="edma-methodology-home__skills">
+
+                <p class="edma-methodology-home__skills-intro">
+                    Las cuatro habilidades se desarrollan de forma integrada
+                    durante el proceso de aprendizaje.
+                </p>
 
                 <article
                     class="edma-methodology-skill edma-reveal"
@@ -190,12 +195,6 @@
 
         {{-- Cierre de sección --}}
         <div class="edma-methodology-home__footer">
-
-            <p>
-                Las cuatro habilidades se desarrollan de forma integrada
-                durante el proceso de aprendizaje.
-            </p>
-
             <a
                 href="{{ route('website.courses') }}"
                 class="edma-methodology-home__link"

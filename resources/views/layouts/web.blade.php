@@ -164,7 +164,7 @@
 
 </head>
 
-<body>
+<body class="edma-website-page">
 
     @include('components.website.navbar')
 

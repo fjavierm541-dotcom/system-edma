@@ -10,8 +10,7 @@ class AulaVirtualPolicy
 {
     public function __construct(
         private readonly AutorizarAulaVirtualService $autorizacion
-    ) {
-    }
+    ) {}
 
     public function view(User $user, AulaVirtual $aula): bool
     {
@@ -21,5 +20,10 @@ class AulaVirtualPolicy
     public function manage(User $user, AulaVirtual $aula): bool
     {
         return $this->autorizacion->puedeGestionar($user, $aula);
+    }
+
+    public function manageSections(User $user, AulaVirtual $aula): bool
+    {
+        return $this->autorizacion->puedeGestionarSecciones($user, $aula);
     }
 }

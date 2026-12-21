@@ -5,41 +5,12 @@
     $nivel = $grupo?->nivelHistorico;
     $programa = $nivel?->programaHistorico;
     $periodo = $grupo?->periodoAcademicoHistorico;
-    $estadoEtiqueta = match ($aula->estado) {
-        'preparacion' => 'Preparación',
-        'activa' => 'Activa',
-        'cerrada' => 'Cerrada',
-        'archivada' => 'Archivada',
-        default => str($aula->estado)->title(),
-    };
 @endphp
 
 @section('title', ($grupo?->nombre ?? 'Aula') . ' | Campus EDMA')
 
 @section('content')
-    <nav class="campus-breadcrumb" aria-label="Ruta de navegación">
-        <a href="{{ route('campus.aulas') }}">Mis aulas</a>
-        <i class="bi bi-chevron-right" aria-hidden="true"></i>
-        <span aria-current="page">{{ $grupo?->nombre ?? 'Aula' }}</span>
-    </nav>
-
-    <header class="campus-classroom-header">
-        <div>
-            <div class="campus-classroom-header__meta">
-                <span>{{ $programa?->nombre ?? 'Programa no disponible' }}</span>
-                <span class="campus-aula-status campus-aula-status--{{ $aula->estado }}">{{ $estadoEtiqueta }}</span>
-            </div>
-            <h1>{{ $grupo?->nombre ?? 'Grupo histórico' }}</h1>
-            <p>{{ $nivel?->nombre ?? 'Nivel no disponible' }} · {{ $periodo?->nombre ?? 'Período no disponible' }}</p>
-        </div>
-
-        @if ($puedeGestionar)
-            <span class="campus-classroom-header__role">
-                <i class="bi bi-shield-check" aria-hidden="true"></i>
-                Gestión docente habilitada
-            </span>
-        @endif
-    </header>
+    <x-campus.aula-encabezado :aula="$aula" :pagina="$paginaAula" :puede-gestionar="$puedeGestionar" />
 
     <section class="campus-classroom-summary" aria-labelledby="resumen-aula-title">
         <div>
@@ -58,11 +29,11 @@
         </dl>
     </section>
 
-    <section class="campus-provisional" aria-labelledby="contenido-pendiente-title">
+    <section class="campus-provisional" aria-labelledby="contenido-aula-title">
         <span class="campus-provisional__icon" aria-hidden="true"><i class="bi bi-layers"></i></span>
         <div>
-            <h2 id="contenido-pendiente-title">Contenido del aula</h2>
-            <p>Los recursos y actividades se incorporarán en las siguientes etapas del Campus EDMA.</p>
+            <h2 id="contenido-aula-title">Organización del aula</h2>
+            <p>Consulta las secciones organizadas para este grupo desde la opción Contenidos.</p>
         </div>
     </section>
 @endsection

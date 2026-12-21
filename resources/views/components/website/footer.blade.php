@@ -112,13 +112,13 @@
 
                 <ul>
                     <li>
-                        <a href="#">
+                        <a href="{{ route('campus.login') }}">
                             Campus EDMA
                         </a>
                     </li>
 
                     <li>
-                        <a href="#">
+                        <a href="{{ route('login') }}">
                             Portal EDMA
                         </a>
                     </li>

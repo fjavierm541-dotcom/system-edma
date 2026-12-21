@@ -32,11 +32,6 @@ class InicioCampusController extends Controller
             'descripcion' => 'Las tareas y evaluaciones se incorporarán en una siguiente etapa.',
             'icono' => 'bi-clipboard-check',
         ],
-        'calendario' => [
-            'titulo' => 'Calendario',
-            'descripcion' => 'La agenda académica se incorporará en una siguiente etapa.',
-            'icono' => 'bi-calendar3',
-        ],
     ];
 
     public function inicio(
@@ -81,11 +76,6 @@ class InicioCampusController extends Controller
     public function asignaciones(Request $request): View
     {
         return $this->mostrar($request, 'asignaciones');
-    }
-
-    public function calendario(Request $request): View
-    {
-        return $this->mostrar($request, 'calendario');
     }
 
     private function mostrar(Request $request, string $seccion): View

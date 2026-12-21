@@ -94,7 +94,7 @@ Implementados el servicio idempotente de creación automática, sincronización 
 Pendientes técnicos obligatorios de la auditoría:
 
 - **H04:** implementar y probar consultas históricas autorizadas que requieran `withTrashed()`, comprobando la pertenencia y los permisos de acceso por contexto.
-- **H05:** proteger los metadatos privados de archivos mediante recursos y respuestas controladas, y políticas de autorización por contexto, antes de exponer información del Campus.
+- **H05 (resuelto para puntos 06–08):** materiales y evidencias de tareas utilizan almacenamiento privado, validación real y respuestas de descarga vinculadas al contexto autorizado. Los módulos futuros deberán aplicar el mismo mecanismo antes de exponer archivos.
 
 1. Infraestructura: creación idempotente, preparación, inicio y cierre/archivo por fechas, pertenencia y copia.
 2. Recursos: upload/descarga privada, tipos, límites configurables, archivos inmutables y anuncio programado.
@@ -103,6 +103,19 @@ Pendientes técnicos obligatorios de la auditoría:
 5. Evaluaciones: banco, versión congelada, preguntas/estímulos, temporizador general, autosave con revisión, orden estable, recuperación, submit idempotente, auto/manual, entrega_archivo, auditorías, políticas de liberación.
 6. Asistencia: generación de sesiones, listado histórico, asistencia y reporte sin nota.
 7. Foros: publicación, una respuesta de profundidad, moderación, cierre/copia.
+
+### Avance funcional P09–P11 (21-12-2026)
+
+- P09 operativo en alcance esencial: configuración/publicación, preguntas objetivas y textuales, orden persistente, intentos, temporizador general con autoridad de servidor, guardado con revisión, cierre manual/por tiempo, calificación automática/manual, liberación de resultados y consolidación interna.
+- P10 operativo: sesiones, listado histórico, registro individual/grupal, estados aprobados, justificación, auditoría, resumen docente y consulta individual del estudiante.
+- P11 operativo: creación/publicación, temas, un nivel de respuestas, edición/retiro por autor, moderación, cierre y saneamiento de contenido.
+- Pendientes delimitados: archivos/estímulos de evaluación, excepciones administrables desde interfaz, edición versionada de preguntas ya publicadas y generación automática de sesiones desde horarios. No bloquean los flujos esenciales entregados.
+
+### Avance funcional P12–P13 (21-12-2026)
+
+- P12 operativo: vista mensual, próximos eventos, filtros por aula/tipo, enlaces contextuales y proyección autorizada de tareas, evaluaciones y sesiones sin persistencia duplicada.
+- P13 operativo: consulta y CSV seguro de calificaciones internas, asistencia, seguimiento de tareas y resultados autorizados de evaluaciones. Docentes filtran por estudiante; estudiantes reciben únicamente su información publicada.
+- No se incorporaron calendario manual, formatos PDF/XLSX, reportes oficiales ni agregaciones porcentuales globales. Los puntos 14 y 15 permanecen fuera de alcance.
 
 Casos mínimos: permisos de estudiantes distintos y docentes no asignados; cambio/retorno grupo; acceso antes de inicio, cerrado, archivado; archivos copiados y reemplazados sin perder original; no exponer claves; intentos concurrentes (uno activo), expiry con conexión caída, actualización obsoleta, reenvío y prórroga; tareas puntuales/tardías, cero frente a NULL; revisión y publicación no alteran oficial; asistencia cancelada/pendiente y cambio de grupo; respuesta a padre de otro foro/anidada; copy sin registros personales.
 

@@ -141,7 +141,7 @@
 
                         {{-- Campus EDMA --}}
                         <a
-                            href="{{ route('website.campus') }}"
+                            href="{{ route('campus.login') }}"
                             class="
                                 edma-button
                                 edma-button--access
@@ -162,14 +162,13 @@
 
                         {{-- Portal EDMA --}}
                         <a
-                            href="#"
+                            href="{{ route('login') }}"
                             class="
                                 edma-button
                                 edma-button--access
                                 edma-button--portal
                             "
                             title="Acceder a Portal EDMA"
-                            onclick="return false;"
                         >
                             <i
                                 class="bi bi-person-circle"

@@ -88,3 +88,38 @@ La enumeración exacta del diccionario da 17 columnas en aula_evaluaciones y 12 
 - La tarjeta común de aula incorpora el docente principal activo, precargado junto con programa, nivel y período. La política del aula conserva la decisión final sobre cada acceso directo.
 - El dashboard estudiantil prioriza aulas y no presenta estadísticas administrativas ni controles de asignaciones o calendario aún no funcionales.
 - La autorización posterior permitió crear un escenario completamente nuevo identificado como `PRUEBA CAMPUS P04 2026-12-20`. Los pagos y comprobantes son ficticios, explícitamente no bancarios, y se procesaron mediante los servicios existentes; no se alteraron los pagos históricos ni la contraseña de Shelsy.
+
+## 20 de diciembre de 2026 — organización funcional de secciones
+
+- La navegación interior habilita únicamente Inicio y Contenidos. Asignaciones, Calificaciones, Asistencia y Foros permanecen identificados como próximos destinos no interactivos.
+- Secciones utilizan exclusivamente los estados estructurales `borrador` y `publicada`. Toda creación inicia como borrador; el estudiante solo consulta publicadas y conserva el orden docente.
+- Información general es la sección institucional inicial: permanece publicada, en orden 1 y no puede eliminarse ni cambiar de título; su descripción sí puede actualizarse.
+- El reordenamiento y las mutaciones se ejecutan transaccionalmente con bloqueo del aula. Una sección solo se elimina físicamente si no tiene ningún contenido actual o histórico.
+- La administración de secciones se limita al docente vigente de aulas en preparación o activas. Aulas cerradas y archivadas son de consulta según `AulaVirtualPolicy`, sin edición; H04 se conserva para consulta docente histórica.
+- H05 continúa pendiente. Esta etapa no consulta ni expone recursos, archivos o metadatos privados.
+
+## 20 de diciembre de 2026 — recursos, calificaciones internas y tareas
+
+- H05 queda resuelto para los contextos habilitados: materiales y evidencias de tareas usan almacenamiento privado, rutas aleatorias, validación de MIME/tamaño y descargas controladas por el vínculo exacto y `AulaVirtualPolicy`; no se exponen rutas ni metadatos privados mediante URLs públicas o consultas por archivo aislado.
+- Materiales y anuncios se publican u ocultan dentro del aula. Estudiantes consultan únicamente sección y contenido publicados; aulas cerradas o archivadas no aceptan nuevas mutaciones de contenido.
+- El libro del Campus continúa completamente separado de `calificaciones_finales`. Bloques son opcionales, no existe distribución impuesta de 100 puntos ni resultado porcentual global; exoneradas se excluyen del máximo aplicable y pendientes producen resultados provisionales.
+- Correcciones, publicaciones y consolidaciones registran historial. Ajustes manuales sobre notas derivadas requieren motivo, usan `ajuste_manual` y no son reemplazados automáticamente.
+- Las tareas validan servidor, matrícula, disponibilidad, límite, cierre, tardía, reenvío, intentos y excepciones vigentes. Las evidencias enviadas permanecen inmutables; la calificación por intento consolida según mejor/primero/último/promedio sin publicación automática.
+
+## 21 de diciembre de 2026 — evaluaciones, asistencia y foros funcionales
+
+- Las evaluaciones publicadas congelan sus versiones de pregunta. Cada intento conserva orden de preguntas y opciones, un único vencimiento efectivo calculado por el servidor y revisión optimista por respuesta; recargar no reinicia el tiempo y un vencimiento detectado durante el guardado se confirma antes de responder al estudiante.
+- Las claves objetivas y respuestas cortas aceptadas permanecen exclusivamente en servidor. La calificación automática o manual consolida solo el libro interno del Campus, respeta el método entre intentos y nunca actualiza `calificaciones_finales`.
+- Los resultados se muestran según el modo inmediato, después del cierre o liberación manual. Esta entrega no revela respuestas correctas, incluso si la estructura permite configurarlas, para preservar futuros intentos.
+- La asistencia genera un listado inmutable por sesión reconstruyendo grupo y estado de matrícula en la fecha mediante los historiales existentes. Pendiente no equivale a ausencia; tardanza cuenta como presencia y ausencia justificada permanece como ausencia. Todo cambio registra motivo e historial.
+- **Ampliación autorizada del alcance anterior:** el estudiante puede consultar exclusivamente su propia asistencia y resumen. No se generan puntos, sanciones ni calificaciones a partir de asistencia.
+- Los foros son textuales, admiten un nivel de respuestas y conservan historial de edición, retiro y moderación. El servidor elimina etiquetas HTML y Blade escapa la salida; aulas no activas o foros cerrados no admiten participación.
+- H04 se aplica al listado histórico de asistencia y a las relaciones históricas ya autorizadas. H05 no se amplía: la modalidad `entrega_archivo` de evaluaciones permanece sin interfaz hasta integrarla al almacenamiento privado con vínculos y descargas contextuales.
+
+## 21 de diciembre de 2026 — calendario y reportes funcionales
+
+- El calendario del Campus se deriva en tiempo real de tareas, evaluaciones y sesiones de asistencia; no crea ni sincroniza una tabla de eventos. Cada actividad aporta una fecha principal: límite de tarea, cierre de evaluación o inicio de sesión, utilizando disponibilidad como alternativa cuando no existe cierre o límite.
+- Docentes consultan eventos de sus aulas autorizadas, incluidos borradores propios; estudiantes solo reciben contenidos y secciones publicados y sesiones cuyo listado contiene su matrícula. Los filtros de aula se validan contra la colección autorizada y todas las fechas usan `America/Tegucigalpa`.
+- Los reportes se limitan a calificaciones internas, asistencia, tareas/entregas e intentos de evaluación. El docente puede filtrar por matrícula contextual; el estudiante queda restringido a su matrícula y solo ve calificaciones publicadas y resultados liberados y completamente revisados.
+- La exportación inicial es CSV UTF-8 con BOM y separador punto y coma. Todo valor que pueda iniciar una fórmula de hoja de cálculo se neutraliza antes de escribirlo. Las respuestas usan `no-store` y no incluyen rutas, metadatos privados ni archivos H05.
+- Ningún reporte calcula un porcentaje global, modifica `calificaciones_finales` ni traslada notas del Campus al registro oficial.

@@ -66,14 +66,36 @@
 
                 </div>
 
-                {{-- Fotografía --}}
-                <div class="edma-hero__media">
+                {{-- Carrusel fotográfico. Agregar futuras fotos oficiales a este arreglo. --}}
+                @php
+                    $heroSlides = [
+                        [
+                            'src' => asset('images/website/hero-students.jpg'),
+                            'alt' => 'Estudiante de Edumerican Academy aprendiendo inglés',
+                        ],
+                    ];
+                @endphp
 
-                    <img
-                        src="{{ asset('images/website/hero-students.jpg') }}"
-                        alt="Estudiante de Edumerican Academy aprendiendo inglés"
-                        class="edma-hero__image"
-                    >
+                <div
+                    id="edmaHeroCarousel"
+                    class="carousel slide carousel-fade edma-hero__media"
+                    data-edma-hero-carousel
+                    aria-roledescription="carrusel"
+                    aria-label="Experiencia académica en Edumerican Academy"
+                >
+
+                    <div class="carousel-inner edma-hero__slides">
+                        @foreach ($heroSlides as $slide)
+                            <div class="carousel-item {{ $loop->first ? 'active' : '' }}">
+                                <img
+                                    src="{{ $slide['src'] }}"
+                                    alt="{{ $slide['alt'] }}"
+                                    class="edma-hero__image"
+                                    @if (! $loop->first) loading="lazy" @endif
+                                >
+                            </div>
+                        @endforeach
+                    </div>
 
                     <div class="edma-hero__media-overlay"></div>
 
@@ -89,6 +111,52 @@
                         </div>
 
                     </div>
+
+                    @if (count($heroSlides) > 1)
+                        <div class="carousel-indicators edma-hero__indicators">
+                            @foreach ($heroSlides as $slide)
+                                <button
+                                    type="button"
+                                    data-bs-target="#edmaHeroCarousel"
+                                    data-bs-slide-to="{{ $loop->index }}"
+                                    class="{{ $loop->first ? 'active' : '' }}"
+                                    @if ($loop->first) aria-current="true" @endif
+                                    aria-label="Ver fotografía {{ $loop->iteration }}"
+                                ></button>
+                            @endforeach
+                        </div>
+
+                        <button
+                            class="carousel-control-prev edma-hero__control edma-hero__control--prev"
+                            type="button"
+                            data-bs-target="#edmaHeroCarousel"
+                            data-bs-slide="prev"
+                            aria-label="Ver fotografía anterior"
+                        >
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                        </button>
+
+                        <button
+                            class="carousel-control-next edma-hero__control edma-hero__control--next"
+                            type="button"
+                            data-bs-target="#edmaHeroCarousel"
+                            data-bs-slide="next"
+                            aria-label="Ver fotografía siguiente"
+                        >
+                            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                        </button>
+
+                        <button
+                            type="button"
+                            class="edma-hero__playback"
+                            data-edma-carousel-toggle
+                            aria-pressed="false"
+                            aria-label="Pausar reproducción automática"
+                        >
+                            <i class="bi bi-pause-fill" aria-hidden="true"></i>
+                            <span>Pausar</span>
+                        </button>
+                    @endif
 
                 </div>
 

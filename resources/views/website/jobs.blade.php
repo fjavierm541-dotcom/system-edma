@@ -366,15 +366,7 @@
                         <i class="bi bi-check2"></i>
 
                         <span>
-                            Nacionalidad hondureña.
-                        </span>
-                    </li>
-
-                    <li>
-                        <i class="bi bi-check2"></i>
-
-                        <span>
-                            Experiencia o interés en enseñanza virtual.
+                            Experiencia en enseñanza virtual.
                         </span>
                     </li>
 
@@ -390,8 +382,8 @@
                         <i class="bi bi-check2"></i>
 
                         <span>
-                            Manejo de herramientas digitales para
-                            clases en línea.
+                            Manejo de herramientas y plataformas digitales
+                            para clases virtuales.
                         </span>
                     </li>
 

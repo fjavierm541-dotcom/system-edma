@@ -19,6 +19,7 @@ import './campus/campus';
 /* EDMA Website */
 import './website/programs-home';
 import './website/reveal';
+import './website/hero-carousel';
 
 
 /* =========================================================

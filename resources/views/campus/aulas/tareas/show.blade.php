@@ -1,0 +1,77 @@
+@extends('layouts.campus')
+
+@section('title', $tarea->actividad->contenido->titulo.' | Campus EDMA')
+
+@section('content')
+    <x-campus.aula-encabezado :aula="$aula" :pagina="$paginaAula" :puede-gestionar="$puedeRevisar" />
+    @if (session('success'))<div class="alert alert-success campus-classroom-alert">{{ session('success') }}</div>@endif
+    @if ($errors->any())<div class="alert alert-danger campus-classroom-alert"><strong>No fue posible completar la acción.</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
+
+    <section class="campus-module-panel campus-task-detail">
+        <a href="{{ route('campus.aulas.tareas', $aula) }}" class="campus-resource-link"><i class="bi bi-arrow-left"></i> Asignaciones</a>
+        <span class="campus-welcome__eyebrow">{{ $tarea->actividad->contenido->seccion->titulo }}</span>
+        <h2>{{ $tarea->actividad->contenido->titulo }}</h2>
+        <p>{{ $tarea->actividad->contenido->descripcion }}</p>
+        <div class="campus-task-meta">
+            @if($tarea->disponible_desde)<span>Disponible: {{ $tarea->disponible_desde->format('d/m/Y H:i') }}</span>@endif
+            @if($tarea->fecha_limite)<span>Fecha límite: {{ $tarea->fecha_limite->format('d/m/Y H:i') }}</span>@endif
+            @if($tarea->cierre_entregas)<span>Cierre: {{ $tarea->cierre_entregas->format('d/m/Y H:i') }}</span>@endif
+            <span>{{ $tarea->actividad->puntos_maximos !== null ? number_format((float)$tarea->actividad->puntos_maximos, 2).' puntos' : 'Práctica sin puntos' }}</span>
+        </div>
+        <p><strong>Modalidades:</strong> {{ $tarea->modalidades->pluck('modalidad')->map(fn($m) => str($m)->replace('_', ' ')->title())->implode(', ') }}</p>
+    </section>
+
+    @if (!$esDocente)
+        @php $entrega = $entregas->first(); @endphp
+        <section class="campus-module-panel">
+            <h2>Mi entrega</h2>
+            @foreach ($entrega?->versiones?->sortBy('numero_intento') ?? [] as $version)
+                <article class="campus-submission-card"><strong>Intento {{ $version->numero_intento }} · {{ $version->estado === 'enviada' ? 'Enviado' : 'Borrador' }}</strong>
+                    @if($version->enviada_at)<small>{{ $version->enviada_at->format('d/m/Y H:i') }} @if($version->fecha_limite_aplicada && $version->enviada_at->gt($version->fecha_limite_aplicada)) · Tardía @endif</small>@endif
+                    @if($version->contenido_texto)<p>{{ $version->contenido_texto }}</p>@endif
+                    @foreach($version->enlaces as $enlace)<a href="{{ $enlace->url_externa }}" target="_blank" rel="noopener noreferrer">Enlace entregado</a>@endforeach
+                    @foreach($version->archivos as $vinculo)<a href="{{ route('campus.aulas.tareas.archivos.descargar', [$aula, $version, $vinculo]) }}"><i class="bi bi-download"></i> {{ $vinculo->archivo->nombre_original }}</a>@endforeach
+                    @if($version->calificada_at)<p><strong>{{ $version->puntos_obtenidos !== null ? number_format((float)$version->puntos_obtenidos, 2).' puntos' : 'Revisada' }}</strong> {{ $version->retroalimentacion }}</p>@endif
+                    @if($version->devuelta_at)<p class="text-warning"><strong>Devuelta para corregir:</strong> {{ $version->motivo_devolucion }}</p>@endif
+                </article>
+            @endforeach
+            @if($puedeEntregar)
+                <form method="POST" action="{{ route('campus.aulas.tareas.entregar', [$aula, $tarea]) }}" enctype="multipart/form-data" class="campus-delivery-form">@csrf
+                    <label>Texto de la entrega<textarea name="contenido_texto" rows="5"></textarea></label>
+                    <label>Enlace<input type="url" name="url_externa" placeholder="https://"></label>
+                    <label>Tipo de archivo<select name="tipo_archivo"><option value="documento">Documento</option><option value="imagen">Imagen</option><option value="audio">Audio</option><option value="video">Video</option></select></label>
+                    <label>Archivo<input type="file" name="archivo"></label>
+                    <div class="campus-inline-actions"><button class="btn btn-light" name="enviar" value="0">Guardar borrador</button><button class="campus-sections__submit" name="enviar" value="1">Enviar entrega</button></div>
+                </form>
+            @else
+                <p class="campus-section-card__empty">No hay un envío disponible en este momento.</p>
+            @endif
+        </section>
+    @else
+        <section class="campus-module-panel">
+            <h2>Entregas de estudiantes</h2>
+            @forelse($entregas as $entrega)
+                <article class="campus-submission-card">
+                    <h3>{{ $entrega->matricula?->estudiante?->persona?->nombre_completo ?? 'Estudiante' }}</h3>
+                    @forelse($entrega->versiones->where('estado', 'enviada')->sortBy('numero_intento') as $version)
+                        <div class="campus-submission-version">
+                            <strong>Intento {{ $version->numero_intento }}</strong><small>{{ $version->enviada_at?->format('d/m/Y H:i') }}</small>
+                            @if($version->contenido_texto)<p>{{ $version->contenido_texto }}</p>@endif
+                            @foreach($version->enlaces as $enlace)<a href="{{ $enlace->url_externa }}" target="_blank" rel="noopener noreferrer">Abrir enlace</a>@endforeach
+                            @foreach($version->archivos as $vinculo)<a href="{{ route('campus.aulas.tareas.archivos.descargar', [$aula, $version, $vinculo]) }}"><i class="bi bi-download"></i> {{ $vinculo->archivo->nombre_original }}</a>@endforeach
+                            @if($puedeRevisar)
+                                <form method="POST" action="{{ route('campus.aulas.tareas.calificar', [$aula, $version]) }}" class="campus-grade-row">@csrf @method('PUT')
+                                    @if($tarea->actividad->puntos_maximos !== null)<input type="number" name="puntos_obtenidos" min="0" max="{{ $tarea->actividad->puntos_maximos }}" step="0.01" value="{{ $version->puntos_obtenidos }}" placeholder="Puntos">@endif
+                                    <input name="retroalimentacion" value="{{ $version->retroalimentacion }}" placeholder="Retroalimentación">
+                                    @if($version->calificada_at)<input name="motivo" placeholder="Motivo de corrección">@endif
+                                    <button class="btn btn-sm btn-primary">Guardar revisión</button>
+                                </form>
+                                @unless($version->devuelta_at)<form method="POST" action="{{ route('campus.aulas.tareas.devolver', [$aula, $version]) }}" class="campus-inline-actions">@csrf @method('PATCH')<input name="motivo" required placeholder="Motivo para devolver"><button class="btn btn-sm btn-outline-warning">Devolver para corregir</button></form>@endunless
+                            @endif
+                        </div>
+                    @empty<p>Sin intentos enviados.</p>@endforelse
+                </article>
+            @empty<div class="campus-empty-state"><h2>Aún no hay entregas</h2></div>@endforelse
+        </section>
+    @endif
+@endsection
