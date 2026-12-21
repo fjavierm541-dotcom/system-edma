@@ -32,6 +32,14 @@ class AulaVirtual extends Model
         return $this->belongsTo(Grupo::class, 'grupo_id');
     }
 
+    /**
+     * Relación exclusiva para consultas históricas previamente autorizadas.
+     */
+    public function grupoHistorico(): BelongsTo
+    {
+        return $this->belongsTo(Grupo::class, 'grupo_id')->withTrashed();
+    }
+
     public function secciones(): HasMany
     {
         return $this->hasMany(AulaSeccion::class, 'aula_virtual_id');

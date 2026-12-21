@@ -65,3 +65,12 @@ La enumeración exacta del diccionario da 17 columnas en aula_evaluaciones y 12 
 - Cambiar la contraseña temporal en cualquiera de los entornos actualiza la contraseña común y establece `debe_cambiar_password = false`; el otro entorno acepta la contraseña nueva y no vuelve a solicitar el cambio.
 - El restablecimiento administrativo actualiza la contraseña común y establece `debe_cambiar_password = true`; ambos entornos reconocen nuevamente la obligación.
 - Para evitar que una sesión autenticada con una contraseña anterior permanezca abierta, cada guard registra el hash vigente en su sesión. Ante una modificación o restablecimiento, se cierra únicamente el guard desactualizado en su siguiente solicitud. La sesión independiente del otro guard y sus datos no se eliminan.
+
+## 20 de diciembre de 2026 — infraestructura funcional de aulas
+
+- La creación automática se implementa de forma transaccional e idempotente por grupo después de concluir `fecha_fin_matricula`, con al menos una matrícula activa y sin crear prematuramente cuando la fecha no está configurada. Una restricción única y el bloqueo del grupo protegen solicitudes concurrentes.
+- La sincronización contempla grupos preexistentes mediante comando programado diario y verificación limitada al contexto al abrir Mis aulas. Cada aula nueva contiene la sección publicada Información general.
+- El ciclo de vida se deriva de las fechas del grupo y la ventana `dias_acceso_post_cierre`, con transiciones monotónicas preparación → activa → cerrada → archivada.
+- Docentes vigentes acceden por asignación activa; estudiantes por matrícula actual activa/finalizada y estado visible del aula. Cambios de grupo, retiros y reasignaciones modifican el acceso sin trasladar evidencias.
+- H04 queda implementado para infraestructura: `withTrashed()` se limita a relaciones históricas previamente autorizadas. Una asignación docente histórica permite consulta solo de aula archivada; no concede gestión, no autoriza docentes ajenos y no restaura al estudiante acceso a un grupo anterior.
+- H05 permanece pendiente y no se exponen archivos ni sus metadatos.

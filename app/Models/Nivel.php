@@ -47,6 +47,11 @@ class Nivel extends Model
         );
     }
 
+    public function programaHistorico(): BelongsTo
+    {
+        return $this->belongsTo(Programa::class, 'programa_id')->withTrashed();
+    }
+
     public function grupos(): HasMany
     {
         return $this->hasMany(

@@ -52,12 +52,22 @@ class Grupo extends Model
         );
     }
 
+    public function nivelHistorico(): BelongsTo
+    {
+        return $this->belongsTo(Nivel::class, 'nivel_id')->withTrashed();
+    }
+
     public function periodoAcademico(): BelongsTo
     {
         return $this->belongsTo(
             PeriodoAcademico::class,
             'periodo_academico_id'
         );
+    }
+
+    public function periodoAcademicoHistorico(): BelongsTo
+    {
+        return $this->belongsTo(PeriodoAcademico::class, 'periodo_academico_id')->withTrashed();
     }
 
     public function aulaVirtual(): HasOne

@@ -17,6 +17,11 @@ class Kernel extends ConsoleKernel
             'edma:bloquear-calificaciones'
         )
         ->hourly();
+
+        $schedule
+            ->command('campus:sincronizar-aulas')
+            ->dailyAt('00:15')
+            ->withoutOverlapping();
     }
 
     /**

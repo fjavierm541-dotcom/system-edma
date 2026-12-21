@@ -85,6 +85,10 @@ La cuenta local exclusiva `edma_testing` dispone de permisos limitados a `system
 
 **Estado:** implementación estructural completada y aprobada. Las funcionalidades del Campus todavía requieren desarrollo y pruebas; continuar con la etapa 2 únicamente dentro del alcance expresamente autorizado.
 
+## Punto 02 funcional — infraestructura y acceso a aulas (20-12-2026)
+
+Implementados el servicio idempotente de creación automática, sincronización de grupos preexistentes, ciclo de vida, política contextual, consulta histórica H04 limitada, listado Mis aulas y vista interior inicial. No incluye contenidos ni módulos B–G funcionales. H05 continúa pendiente antes de cualquier exposición de archivos.
+
 ## Etapa 2 — servicios, políticas y pruebas de negocio (posterior, por bloque)
 
 Pendientes técnicos obligatorios de la auditoría:

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\CambiarPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Campus\InicioCampusController;
+use App\Http\Controllers\Campus\AulaCampusController;
 use App\Http\Controllers\Campus\Auth\CambiarPasswordCampusController;
 use App\Http\Controllers\Campus\Auth\LoginCampusController;
 
@@ -1351,8 +1352,11 @@ Route::prefix('campus-edma')
                 Route::get('/', [InicioCampusController::class, 'inicio'])
                     ->name('inicio');
 
-                Route::get('/mis-aulas', [InicioCampusController::class, 'aulas'])
+                Route::get('/mis-aulas', [AulaCampusController::class, 'index'])
                     ->name('aulas');
+
+                Route::get('/aulas/{aulaVirtual}', [AulaCampusController::class, 'show'])
+                    ->name('aulas.show');
 
                 Route::get('/asignaciones', [InicioCampusController::class, 'asignaciones'])
                     ->name('asignaciones');
