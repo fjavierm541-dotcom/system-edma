@@ -356,6 +356,13 @@
 
         <div class="portal-quick-actions">
 
+            {{-- EDMA Campus --}}
+            <a href="{{ route('campus.login') }}" class="portal-quick-action">
+                <span><i class="bi bi-mortarboard"></i></span>
+                <div><strong>EDMA Campus</strong><small>Accede a tus aulas, contenidos y asignaciones</small></div>
+                <i class="bi bi-chevron-right"></i>
+            </a>
+
             {{-- Mi matrícula --}}
             <a
                 href="{{

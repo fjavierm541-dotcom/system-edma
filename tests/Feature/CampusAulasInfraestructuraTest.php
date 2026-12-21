@@ -242,6 +242,7 @@ class CampusAulasInfraestructuraTest extends TestCase
             ->assertOk()
             ->assertSee($contexto['grupo']->nombre)
             ->assertSee($contexto['programa'])
+            ->assertSee('images/website/program-adults.jpg')
             ->assertSee('Ingresar al aula');
 
         $this->get(route('campus.aulas', ['buscar' => 'sin-coincidencia']))
@@ -751,13 +752,26 @@ class CampusAulasInfraestructuraTest extends TestCase
         ])->assertRedirect();
         $this->patch(route('campus.aulas.evaluaciones.estado', [$aula, $evaluacion]), ['estado' => 'publicado'])->assertRedirect();
 
-        $this->autenticarCampus($estudiante['user'])->post(route('campus.aulas.evaluaciones.iniciar', [$aula, $evaluacion]))->assertRedirect();
+        $this->autenticarCampus($estudiante['user'])
+            ->get(route('campus.aulas.evaluaciones.show', [$aula, $evaluacion]))
+            ->assertOk()
+            ->assertSee('Antes de comenzar')
+            ->assertSee('El temporizador comenzará únicamente cuando presiones')
+            ->assertSee('2', false)
+            ->assertSee('Iniciar evaluación');
+        $this->post(route('campus.aulas.evaluaciones.iniciar', [$aula, $evaluacion]))->assertRedirect();
         $intento = $evaluacion->intentos()->where('matricula_id', $matriculaId)->firstOrFail();
         $this->assertSame(now()->addMinutes(20)->timestamp, $intento->vence_at->timestamp);
         $servicio = $this->app->make(GestionarEvaluacionesCampusService::class);
         $this->assertSame($intento->id, $servicio->iniciar($aula, $evaluacion, \App\Models\Matricula::findOrFail($matriculaId))->id);
         $this->assertSame(1, $evaluacion->intentos()->where('matricula_id', $matriculaId)->where('estado', 'en_curso')->count());
-        $this->get(route('campus.aulas.evaluaciones.intento', [$aula, $evaluacion, $intento]))->assertOk()->assertDontSee('es_correcta');
+        $this->get(route('campus.aulas.evaluaciones.intento', [$aula, $evaluacion, $intento]))
+            ->assertOk()
+            ->assertSee('Tiempo restante')
+            ->assertSee('respondidas')
+            ->assertSee('Finalizar evaluación')
+            ->assertSee('¿Finalizar la evaluación?')
+            ->assertDontSee('es_correcta');
         $respuesta = $intento->preguntas()->with('opciones.preguntaOpcion')->firstOrFail();
         Carbon::setTestNow(now()->addMinutes(21));
         try {
@@ -771,7 +785,15 @@ class CampusAulasInfraestructuraTest extends TestCase
         $segundo = $servicio->iniciar($aula, $evaluacion, \App\Models\Matricula::findOrFail($matriculaId));
         $respuesta = $segundo->preguntas()->with('opciones.preguntaOpcion')->firstOrFail();
         $correcta = $respuesta->opciones->first(fn ($opcion) => $opcion->preguntaOpcion->getRawOriginal('es_correcta'));
-        $servicio->guardarRespuesta($segundo, $respuesta, 0, null, [$correcta->aula_pregunta_opcion_id]);
+        $this->putJson(route('campus.aulas.evaluaciones.respuestas.guardar', [$aula, $evaluacion, $segundo, $respuesta]), [
+            'revision_respuesta' => 0,
+            'opciones' => [$correcta->aula_pregunta_opcion_id],
+        ])->assertOk()->assertJson([
+            'guardada' => true,
+            'respondida' => true,
+            'revision_respuesta' => 1,
+        ]);
+        $respuesta->refresh();
         try {
             $servicio->guardarRespuesta($segundo, $respuesta, 0, null, []);
             $this->fail('La revisión obsoleta debió ser rechazada.');
@@ -781,7 +803,56 @@ class CampusAulasInfraestructuraTest extends TestCase
         $servicio->finalizar($segundo);
         $this->assertDatabaseHas('aula_calificaciones', ['aula_actividad_id' => $evaluacion->aula_actividad_id, 'matricula_id' => $matriculaId, 'puntos_obtenidos' => 10, 'origen_puntuacion' => 'evaluacion']);
         $this->assertDatabaseMissing('calificaciones_finales', ['matricula_id' => $matriculaId]);
+        $this->get(route('campus.aulas.evaluaciones.show', [$aula, $evaluacion]))
+            ->assertOk()->assertSee('Intento 2 entregado')->assertSee('10.00 de 10.00 puntos');
         $this->post(route('campus.aulas.evaluaciones.iniciar', [$aula, $evaluacion]))->assertSessionHasErrors('intento');
+    }
+
+    public function test_evaluacion_secuencial_muestra_solo_pregunta_actual_y_rechaza_saltos(): void
+    {
+        $contexto = $this->crearContextoAcademico('2031-06-01', '2031-08-31', '2031-05-31');
+        $estudiante = $this->crearEstudianteConUsuario('9703', $contexto['nivel_id']);
+        $docente = $this->crearDocenteConUsuario('9704');
+        $matriculaId = $this->crearMatricula($estudiante['estudiante_id'], $contexto['grupo']->id, 'activa');
+        $this->crearAsignacion($docente['docente_id'], $contexto['grupo']->id, true);
+        $aula = $this->app->make(CrearAulaVirtualService::class)->ejecutar($contexto['grupo']);
+        $seccion = $aula->secciones()->firstOrFail();
+        $servicio = $this->app->make(GestionarEvaluacionesCampusService::class);
+        $evaluacion = $servicio->guardar($aula, $seccion, $docente['user'], [
+            'titulo' => 'Quiz secuencial focalizado', 'descripcion' => 'Avance controlado', 'categoria' => 'quiz',
+            'puntos_maximos' => 2, 'duracion_minutos' => 10, 'intentos_maximos' => 1,
+            'metodo_calificacion_intentos' => 'mejor', 'navegacion' => 'secuencial', 'modo_resultados' => 'manual',
+        ]);
+        foreach (['Primera pregunta secuencial', 'Segunda pregunta secuencial'] as $enunciado) {
+            $servicio->agregarPregunta($aula, $evaluacion, $docente['user'], [
+                'tipo' => 'verdadero_falso', 'modo_calificacion' => 'automatica', 'enunciado' => $enunciado,
+                'puntos_maximos' => 1, 'opciones' => [
+                    ['texto' => 'Verdadero', 'es_correcta' => 1], ['texto' => 'Falso', 'es_correcta' => 0],
+                ],
+            ]);
+        }
+        $servicio->publicar($aula, $evaluacion);
+
+        $this->autenticarCampus($estudiante['user'])
+            ->post(route('campus.aulas.evaluaciones.iniciar', [$aula, $evaluacion]))
+            ->assertRedirect();
+        $intento = $evaluacion->intentos()->where('matricula_id', $matriculaId)->firstOrFail();
+        $preguntas = $intento->preguntas()->with('opciones.preguntaOpcion')->orderBy('orden')->get();
+
+        $this->get(route('campus.aulas.evaluaciones.intento', [$aula, $evaluacion, $intento]))
+            ->assertOk()->assertSee('Primera pregunta secuencial')->assertDontSee('Segunda pregunta secuencial')
+            ->assertSee('Navegación secuencial');
+        $this->putJson(route('campus.aulas.evaluaciones.respuestas.guardar', [$aula, $evaluacion, $intento, $preguntas[1]]), [
+            'revision_respuesta' => 0,
+            'opciones' => [$preguntas[1]->opciones->first()->aula_pregunta_opcion_id],
+        ])->assertUnprocessable()->assertJsonValidationErrors('respuesta');
+        $this->putJson(route('campus.aulas.evaluaciones.respuestas.guardar', [$aula, $evaluacion, $intento, $preguntas[0]]), [
+            'revision_respuesta' => 0,
+            'opciones' => [$preguntas[0]->opciones->first()->aula_pregunta_opcion_id],
+        ])->assertOk()->assertJson(['orden_actual' => 2, 'guardada' => true]);
+
+        $this->get(route('campus.aulas.evaluaciones.intento', [$aula, $evaluacion, $intento]))
+            ->assertOk()->assertSee('Segunda pregunta secuencial')->assertDontSee('Primera pregunta secuencial');
     }
 
     public function test_asistencia_genera_listado_unico_audita_ediciones_y_aisla_aulas(): void
@@ -953,6 +1024,110 @@ class CampusAulasInfraestructuraTest extends TestCase
         $otraAula = $this->app->make(CrearAulaVirtualService::class)->ejecutar($otroContexto['grupo']);
         $this->get(route('campus.aulas.reportes', $otraAula))->assertForbidden();
         $this->assertDatabaseMissing('calificaciones_finales', ['matricula_id' => $matriculaId]);
+    }
+
+    public function test_integracion_publica_y_entre_portal_y_campus_usa_accesos_explicitos(): void
+    {
+        $contexto = $this->crearContextoAcademico('2031-06-01', '2031-08-31', '2031-05-31');
+        $docente = $this->crearDocenteConUsuario('9751');
+        $this->crearAsignacion($docente['docente_id'], $contexto['grupo']->id, true);
+
+        $this->get(route('website.home'))
+            ->assertOk()
+            ->assertSee('href="'.route('login').'"', false)
+            ->assertSee('href="'.route('campus.login').'"', false);
+        $this->get(route('website.campus'))
+            ->assertOk()
+            ->assertSee('Acceder a Campus EDMA')
+            ->assertSee('href="'.route('campus.login').'"', false)
+            ->assertDontSee('se desarrollará próximamente');
+
+        $this->actingAs($docente['user'], 'web')
+            ->withSession(['password_hash_web' => $docente['user']->getAuthPassword()])
+            ->get(route('portal.docente.inicio'))
+            ->assertOk()
+            ->assertSee('href="'.route('campus.login').'"', false);
+        $this->autenticarCampus($docente['user'])
+            ->get(route('campus.inicio'))
+            ->assertOk()
+            ->assertSee('href="'.route('portal.inicio').'"', false)
+            ->assertDontSee('Notificaciones: próximamente');
+    }
+
+    public function test_asignaciones_y_paneles_integran_tareas_evaluaciones_entregas_y_anuncios_autorizados(): void
+    {
+        $contexto = $this->crearContextoAcademico('2031-06-01', '2031-08-31', '2031-05-31');
+        $contextoAjeno = $this->crearContextoAcademico('2031-06-01', '2031-08-31', '2031-05-31');
+        $docente = $this->crearDocenteConUsuario('9761');
+        $estudiante = $this->crearEstudianteConUsuario('9762', $contexto['nivel_id']);
+        $this->crearAsignacion($docente['docente_id'], $contexto['grupo']->id, true);
+        $matriculaId = $this->crearMatricula($estudiante['estudiante_id'], $contexto['grupo']->id, 'activa');
+        $aula = $this->app->make(CrearAulaVirtualService::class)->ejecutar($contexto['grupo']);
+        $aulaAjena = $this->app->make(CrearAulaVirtualService::class)->ejecutar($contextoAjeno['grupo'], true);
+        $seccion = $aula->secciones()->firstOrFail();
+
+        $this->autenticarCampus($docente['user'])->post(route('campus.aulas.tareas.store', [$aula, $seccion]), [
+            'titulo' => 'Tarea integrada próxima', 'descripcion' => 'Asignación visible', 'puntos_maximos' => 10,
+            'fecha_limite' => '2031-06-20 18:00:00', 'intentos_maximos' => 1,
+            'metodo_calificacion_intentos' => 'mejor', 'modalidades' => ['texto'],
+        ])->assertRedirect();
+        $tarea = $seccion->contenidos()->where('titulo', 'Tarea integrada próxima')->firstOrFail()->actividad->tarea;
+        $this->patch(route('campus.aulas.tareas.estado', [$aula, $tarea]), ['estado' => 'publicado'])->assertRedirect();
+        $this->post(route('campus.aulas.tareas.store', [$aula, $seccion]), [
+            'titulo' => 'Tarea privada integrada', 'descripcion' => 'Borrador docente', 'puntos_maximos' => 5,
+            'fecha_limite' => '2031-06-21 18:00:00', 'intentos_maximos' => 1,
+            'metodo_calificacion_intentos' => 'mejor', 'modalidades' => ['texto'],
+        ])->assertRedirect();
+
+        $evaluaciones = $this->app->make(GestionarEvaluacionesCampusService::class);
+        $evaluacion = $evaluaciones->guardar($aula, $seccion, $docente['user'], [
+            'titulo' => 'Quiz integrado próximo', 'categoria' => 'quiz', 'puntos_maximos' => 5,
+            'cierre_at' => '2031-06-22 16:00:00', 'duracion_minutos' => 10, 'intentos_maximos' => 1,
+            'metodo_calificacion_intentos' => 'mejor', 'navegacion' => 'libre', 'modo_resultados' => 'inmediato',
+        ]);
+        $evaluaciones->agregarPregunta($aula, $evaluacion, $docente['user'], [
+            'tipo' => 'verdadero_falso', 'enunciado' => 'Pregunta integrada', 'modo_calificacion' => 'automatica',
+            'puntos_maximos' => 5, 'opciones' => [
+                ['texto' => 'Sí', 'es_correcta' => true], ['texto' => 'No', 'es_correcta' => false],
+            ],
+        ]);
+        $evaluaciones->publicar($aula, $evaluacion);
+        $this->post(route('campus.aulas.anuncios.store', $aula), [
+            'titulo' => 'Anuncio integrado reciente', 'contenido' => 'Información para el panel',
+        ])->assertRedirect();
+        $anuncio = $aula->anuncios()->firstOrFail();
+        $this->patch(route('campus.aulas.anuncios.estado', [$aula, $anuncio]), ['estado' => 'publicado'])->assertRedirect();
+
+        $this->get(route('campus.asignaciones'))
+            ->assertOk()->assertSee('Tarea integrada próxima')->assertSee('Tarea privada integrada')->assertSee('Quiz integrado próximo')
+            ->assertSee('En curso');
+        $this->get(route('campus.asignaciones', ['aula' => $aulaAjena->id]))->assertForbidden();
+
+        $this->autenticarCampus($estudiante['user'])
+            ->get(route('campus.asignaciones'))
+            ->assertOk()->assertSee('Tarea integrada próxima')->assertSee('Quiz integrado próximo')->assertSee('Pendiente')
+            ->assertDontSee('Tarea privada integrada');
+        $this->get(route('campus.inicio'))
+            ->assertOk()->assertSee('Próximas asignaciones')->assertSee('Tarea integrada próxima')->assertSee('Anuncio integrado reciente');
+        $this->post(route('campus.aulas.tareas.entregar', [$aula, $tarea]), [
+            'contenido_texto' => 'Entrega integrada pendiente', 'enviar' => 1,
+        ])->assertRedirect();
+        $this->assertDatabaseHas('aula_tarea_entregas', ['matricula_id' => $matriculaId, 'aula_tarea_id' => $tarea->id]);
+        $this->get(route('campus.asignaciones'))->assertOk()->assertSee('En revisión');
+
+        $this->autenticarCampus($docente['user'])
+            ->get(route('campus.inicio'))
+            ->assertOk()->assertSee('Entregas pendientes de revisión')->assertSee('Tarea integrada próxima')
+            ->assertSee('Anuncio integrado reciente');
+
+        $version = \App\Models\AulaTareaEntregaVersion::query()
+            ->whereHas('entrega', fn ($query) => $query->where('aula_tarea_id', $tarea->id)->where('matricula_id', $matriculaId))
+            ->firstOrFail();
+        $this->put(route('campus.aulas.tareas.calificar', [$aula, $version]), [
+            'puntos_obtenidos' => 9, 'retroalimentacion' => 'Buen trabajo.', 'motivo' => 'Revisión inicial',
+        ])->assertRedirect();
+        $this->autenticarCampus($estudiante['user'])
+            ->get(route('campus.asignaciones'))->assertOk()->assertSee('Calificada');
     }
 
     /** @return array{grupo: Grupo, programa: string, nivel_id: int} */

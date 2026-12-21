@@ -3,10 +3,12 @@
 namespace App\Services\Campus\Estudiantes;
 
 use App\Models\AulaVirtual;
+use App\Models\AulaAnuncio;
 use App\Models\Matricula;
 use App\Models\User;
 use App\Services\Campus\Aulas\ResolverActorCampusService;
 use App\Services\Campus\Aulas\SincronizarAulasVirtualesService;
+use App\Services\Campus\Asignaciones\ObtenerAsignacionesCampusService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -14,16 +16,17 @@ class ObtenerDashboardEstudianteService
 {
     public function __construct(
         private readonly ResolverActorCampusService $resolver,
-        private readonly SincronizarAulasVirtualesService $sincronizar
+        private readonly SincronizarAulasVirtualesService $sincronizar,
+        private readonly ObtenerAsignacionesCampusService $asignaciones
     ) {}
 
-    /** @return Collection<int, AulaVirtual> */
-    public function ejecutar(User $user): Collection
+    /** @return array{aulas: Collection, proximasAsignaciones: Collection, anunciosRecientes: Collection} */
+    public function ejecutar(User $user): array
     {
         $estudiante = $this->resolver->estudiante($user);
 
         if (! $estudiante) {
-            return collect();
+            return $this->vacio();
         }
 
         $gruposAutorizados = Matricula::query()
@@ -36,12 +39,12 @@ class ObtenerDashboardEstudianteService
             ->values();
 
         if ($gruposAutorizados->isEmpty()) {
-            return collect();
+            return $this->vacio();
         }
 
         $this->sincronizar->ejecutar($gruposAutorizados->all());
 
-        return AulaVirtual::query()
+        $aulas = AulaVirtual::query()
             ->whereIn('grupo_id', $gruposAutorizados)
             ->where(function (Builder $query): void {
                 $query
@@ -61,5 +64,24 @@ class ObtenerDashboardEstudianteService
             ->orderByDesc('id')
             ->limit(4)
             ->get();
+
+        $contextoAsignaciones = $this->asignaciones->ejecutar($user);
+        $todasAsignaciones = $contextoAsignaciones['asignaciones'];
+        $proximasAsignaciones = $todasAsignaciones
+            ->filter(fn ($asignacion) => $asignacion['fecha'] && $asignacion['fecha']->gte(now()))
+            ->take(4)->values();
+        $anunciosRecientes = AulaAnuncio::query()
+            ->whereIn('aula_virtual_id', $contextoAsignaciones['aulas']->pluck('id'))
+            ->where('estado', 'publicado')
+            ->where(fn ($query) => $query->whereNull('publicar_at')->orWhere('publicar_at', '<=', now()))
+            ->with('aulaVirtual.grupoHistorico')
+            ->orderByDesc('fijado')->orderByDesc('publicado_at')->limit(3)->get();
+
+        return compact('aulas', 'proximasAsignaciones', 'anunciosRecientes');
+    }
+
+    private function vacio(): array
+    {
+        return ['aulas' => collect(), 'proximasAsignaciones' => collect(), 'anunciosRecientes' => collect()];
     }
 }

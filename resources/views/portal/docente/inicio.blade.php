@@ -26,6 +26,13 @@
 
         </div>
 
+        <div class="portal-page-actions">
+            <a href="{{ route('campus.login') }}" class="btn portal-btn-primary">
+                <i class="bi bi-mortarboard me-1"></i>
+                Ir a EDMA Campus
+            </a>
+        </div>
+
     </div>
 
 @endsection

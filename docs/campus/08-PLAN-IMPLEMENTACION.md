@@ -115,7 +115,13 @@ Pendientes técnicos obligatorios de la auditoría:
 
 - P12 operativo: vista mensual, próximos eventos, filtros por aula/tipo, enlaces contextuales y proyección autorizada de tareas, evaluaciones y sesiones sin persistencia duplicada.
 - P13 operativo: consulta y CSV seguro de calificaciones internas, asistencia, seguimiento de tareas y resultados autorizados de evaluaciones. Docentes filtran por estudiante; estudiantes reciben únicamente su información publicada.
-- No se incorporaron calendario manual, formatos PDF/XLSX, reportes oficiales ni agregaciones porcentuales globales. Los puntos 14 y 15 permanecen fuera de alcance.
+- No se incorporaron calendario manual, formatos PDF/XLSX, reportes oficiales ni agregaciones porcentuales globales.
+
+### Integración y cierre P14–P15 (21-12-2026)
+
+- Los accesos públicos y los portales enlazan explícitamente los login reales de Portal y Campus mediante rutas nombradas, sin transferir autenticación entre guards.
+- La opción general Asignaciones consolida tareas y evaluaciones autorizadas. Los paneles incorporan entregas pendientes para docentes, próximas asignaciones para estudiantes y anuncios publicados recientes.
+- El cierre exige una sola suite general sobre `system_edma_testing`, compilación Vite, caché de vistas, revisión de rutas, scheduler y `git diff --check`. No amplía los pendientes avanzados ya delimitados.
 
 Casos mínimos: permisos de estudiantes distintos y docentes no asignados; cambio/retorno grupo; acceso antes de inicio, cerrado, archivado; archivos copiados y reemplazados sin perder original; no exponer claves; intentos concurrentes (uno activo), expiry con conexión caída, actualización obsoleta, reenvío y prórroga; tareas puntuales/tardías, cero frente a NULL; revisión y publicación no alteran oficial; asistencia cancelada/pendiente y cambio de grupo; respuesta a padre de otro foro/anidada; copy sin registros personales.
 

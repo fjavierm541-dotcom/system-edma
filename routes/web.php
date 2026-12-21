@@ -21,6 +21,7 @@ use App\Http\Controllers\Campus\AsistenciaCampusController;
 use App\Http\Controllers\Campus\ForoCampusController;
 use App\Http\Controllers\Campus\CalendarioCampusController;
 use App\Http\Controllers\Campus\ReporteCampusController;
+use App\Http\Controllers\Campus\AsignacionCampusController;
 use App\Http\Controllers\Campus\Auth\CambiarPasswordCampusController;
 use App\Http\Controllers\Campus\Auth\LoginCampusController;
 
@@ -1492,7 +1493,7 @@ Route::prefix('campus-edma')
                 Route::patch('/aulas/{aulaVirtual}/foros/participaciones/{aulaParticipacion}/moderar', [ForoCampusController::class, 'moderar'])
                     ->name('aulas.foros.participaciones.moderar');
 
-                Route::get('/asignaciones', [InicioCampusController::class, 'asignaciones'])
+                Route::get('/asignaciones', [AsignacionCampusController::class, 'index'])
                     ->name('asignaciones');
 
                 Route::get('/calendario', [CalendarioCampusController::class, 'index'])

@@ -80,7 +80,7 @@
                 <div class="edma-campus-home__actions">
 
                     <a
-                        href="#"
+                        href="{{ route('campus.login') }}"
                         class="edma-campus-home__button"
                     >
                         Campus EDMA

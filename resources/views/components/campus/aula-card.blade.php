@@ -18,6 +18,11 @@
         'jóvenes_adultos' => 'Jóvenes y adultos',
         default => str($programa?->segmento ?? 'Sin segmento')->replace('_', ' ')->title(),
     };
+    $portada = match ($programa?->segmento) {
+        'niños' => asset('images/website/program-kids.jpg'),
+        'jóvenes_adultos' => asset('images/website/program-adults.jpg'),
+        default => null,
+    };
     $estadoEtiqueta = match ($aula->estado) {
         'preparacion' => 'Preparación',
         'activa' => 'Activa',
@@ -28,9 +33,16 @@
 @endphp
 
 <article {{ $attributes->class('campus-aula-card') }}>
-    <div class="campus-aula-card__header">
-        <span>{{ $programa?->nombre ?? 'Programa no disponible' }}</span>
-        <span class="campus-aula-status campus-aula-status--{{ $aula->estado }}">{{ $estadoEtiqueta }}</span>
+    <div class="campus-aula-card__cover {{ $portada ? '' : 'campus-aula-card__cover--fallback' }}">
+        @if($portada)
+            <img src="{{ $portada }}" alt="" loading="lazy">
+        @else
+            <i class="bi bi-mortarboard" aria-hidden="true"></i>
+        @endif
+        <div class="campus-aula-card__header">
+            <span>{{ $programa?->nombre ?? 'Programa no disponible' }}</span>
+            <span class="campus-aula-status campus-aula-status--{{ $aula->estado }}">{{ $estadoEtiqueta }}</span>
+        </div>
     </div>
     <div class="campus-aula-card__body">
         <span class="campus-aula-card__level">{{ $nivel?->nombre ?? 'Nivel no disponible' }}</span>

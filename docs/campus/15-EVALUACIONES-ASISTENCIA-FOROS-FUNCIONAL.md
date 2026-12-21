@@ -10,6 +10,14 @@ El inicio del intento bloquea evaluación y matrícula, reutiliza el único inte
 
 La consolidación usa mejor, primero, último o promedio y escribe exclusivamente `aula_calificaciones` con origen `evaluacion`. Los resultados respetan `inmediato`, `despues_cierre` o `manual`. No se envían claves de respuesta al navegador ni se sincroniza con la calificación oficial.
 
+### Experiencia de evaluación
+
+La pantalla previa informa instrucciones, preguntas, puntos, duración, intentos usados y disponibles, disponibilidad y cierre. Consultarla no crea un intento; el temporizador comienza únicamente mediante la acción explícita de iniciar.
+
+Durante el intento se presenta una pregunta a la vez, con progreso, conteo respondido/pendiente, navegación libre o secuencial según configuración, temporizador fijo y avisos a cinco y un minuto. El guardado asíncrono informa estados reales y conserva `revision_respuesta`; el servidor continúa siendo la autoridad de tiempo, orden y concurrencia. La entrega voluntaria usa un modal y guarda primero los cambios actuales. Al vencer se envía el intento al endpoint servidor.
+
+La confirmación posterior distingue intento entregado, revisión docente pendiente y resultado pendiente de publicación. Solo muestra puntos cuando el intento está totalmente revisado y el modo de resultados lo permite. La vista docente identifica respuestas correctas únicamente en contexto autorizado, organiza intentos y revisiones manuales y no modifica preguntas congeladas.
+
 ## Asistencia
 
 Solo el docente vigente puede crear y registrar sesiones en aulas activas. La creación bloquea el aula, impide solapamientos y genera una vez el listado de matrículas activas en la fecha, reconstruyendo grupo y estado con `historial_cambios_grupo_matriculas` e `historial_estado_matriculas`. La restricción única evita duplicados.
@@ -32,6 +40,6 @@ Todas permanecen bajo guard `campus`, cambio de contraseña completado, rol Doce
 
 ## Validación y datos de demostración
 
-Las pruebas focalizadas se ejecutan en `system_edma_testing`, con verificación de `SELECT DATABASE()`, `CURRENT_USER()`, FK activas, denegación sobre `system_edma` y transacciones revertidas. En `system_edma` se prepararon datos persistentes e idempotentes: evaluaciones `[P09]`, sesiones `[P10]` y foros `[P11]` en las aulas 1 y 2.
+Las pruebas focalizadas se ejecutan en `system_edma_testing`, con verificación de `SELECT DATABASE()`, `CURRENT_USER()`, FK activas, denegación sobre `system_edma` y transacciones revertidas. En `system_edma` se prepararon datos persistentes e idempotentes: evaluaciones `[P09]`, sesiones `[P10]` y foros `[P11]` en las aulas 1 y 2. El aula 1 incorpora la evaluación 3, `[PRUEBA UX E] English Quiz - Everyday Communication`, con tres preguntas objetivas, 15 minutos, dos intentos y sin intentos históricos al crearla.
 
 Pendientes seguros: modalidad de pregunta con archivo y estímulos privados, excepciones desde interfaz, edición versionada de preguntas publicadas y sesiones derivadas automáticamente del horario.

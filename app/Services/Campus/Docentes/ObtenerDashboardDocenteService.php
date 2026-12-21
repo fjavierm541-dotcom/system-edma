@@ -3,6 +3,8 @@
 namespace App\Services\Campus\Docentes;
 
 use App\Models\AulaVirtual;
+use App\Models\AulaAnuncio;
+use App\Models\AulaTareaEntregaVersion;
 use App\Models\GrupoDocente;
 use App\Models\Matricula;
 use App\Models\User;
@@ -17,7 +19,7 @@ class ObtenerDashboardDocenteService
         private readonly SincronizarAulasVirtualesService $sincronizar
     ) {}
 
-    /** @return array{cantidadAulasActivas: int, cantidadEstudiantesActivos: int, aulas: Collection<int, AulaVirtual>} */
+    /** @return array{cantidadAulasActivas: int, cantidadEstudiantesActivos: int, aulas: Collection, entregasPendientes: Collection, anunciosRecientes: Collection} */
     public function ejecutar(User $user): array
     {
         $docente = $this->resolver->docente($user);
@@ -27,6 +29,8 @@ class ObtenerDashboardDocenteService
                 'cantidadAulasActivas' => 0,
                 'cantidadEstudiantesActivos' => 0,
                 'aulas' => collect(),
+                'entregasPendientes' => collect(),
+                'anunciosRecientes' => collect(),
             ];
         }
 
@@ -44,6 +48,8 @@ class ObtenerDashboardDocenteService
                 'cantidadAulasActivas' => 0,
                 'cantidadEstudiantesActivos' => 0,
                 'aulas' => collect(),
+                'entregasPendientes' => collect(),
+                'anunciosRecientes' => collect(),
             ];
         }
 
@@ -62,6 +68,21 @@ class ObtenerDashboardDocenteService
                 ->distinct()
                 ->count('estudiante_id');
 
+        $aulaIds = (clone $consultaAulas)->pluck('id');
+        $entregasPendientes = AulaTareaEntregaVersion::query()
+            ->where('estado', 'enviada')
+            ->whereNull('calificada_at')
+            ->whereNull('devuelta_at')
+            ->whereHas('entrega.tarea.actividad.contenido.seccion', fn ($query) => $query->whereIn('aula_virtual_id', $aulaIds))
+            ->with(['entrega.matricula.estudiante.persona', 'entrega.tarea.actividad.contenido.seccion.aulaVirtual.grupoHistorico'])
+            ->orderBy('enviada_at')->limit(4)->get();
+        $anunciosRecientes = AulaAnuncio::query()
+            ->whereIn('aula_virtual_id', $aulaIds)
+            ->where('estado', 'publicado')
+            ->where(fn ($query) => $query->whereNull('publicar_at')->orWhere('publicar_at', '<=', now()))
+            ->with('aulaVirtual.grupoHistorico')
+            ->orderByDesc('fijado')->orderByDesc('publicado_at')->limit(3)->get();
+
         return [
             'cantidadAulasActivas' => $gruposConAulaActiva->count(),
             'cantidadEstudiantesActivos' => $cantidadEstudiantesActivos,
@@ -75,6 +96,8 @@ class ObtenerDashboardDocenteService
                 ->orderByDesc('id')
                 ->limit(4)
                 ->get(),
+            'entregasPendientes' => $entregasPendientes,
+            'anunciosRecientes' => $anunciosRecientes,
         ];
     }
 }

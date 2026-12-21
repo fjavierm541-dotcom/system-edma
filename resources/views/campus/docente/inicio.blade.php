@@ -62,4 +62,21 @@
             </div>
         @endif
     </section>
+
+    <section class="campus-module-panel" aria-labelledby="entregas-pendientes-title">
+        <div class="campus-dashboard-section-heading campus-dashboard-section-heading--actions"><div><span>Seguimiento</span><h2 id="entregas-pendientes-title">Entregas pendientes de revisión</h2></div><a href="{{ route('campus.asignaciones') }}" class="campus-dashboard-see-all">Ver asignaciones <i class="bi bi-arrow-right"></i></a></div>
+        @if($entregasPendientes->isEmpty())
+            <div class="campus-empty-state campus-empty-state--dashboard"><span><i class="bi bi-check2-circle"></i></span><h2>No tienes entregas pendientes</h2><p>Las entregas enviadas que requieran revisión aparecerán aquí.</p></div>
+        @else
+            <div class="campus-calendar-upcoming">@foreach($entregasPendientes as $version)
+                @php($tarea=$version->entrega->tarea)
+                @php($aula=$tarea->actividad->contenido->seccion->aulaVirtual)
+                <a class="campus-calendar-upcoming__item" href="{{ route('campus.aulas.tareas.show', [$aula,$tarea]) }}"><span class="campus-calendar-upcoming__date"><i class="bi bi-inbox"></i></span><span><small>{{ $aula->grupoHistorico?->nombre }} · {{ $version->entrega->matricula?->estudiante?->persona?->nombre_completo }}</small><strong>{{ $tarea->actividad->contenido->titulo }}</strong><em>Enviada {{ $version->enviada_at?->format('d/m/Y H:i') }}</em></span><i class="bi bi-chevron-right"></i></a>
+            @endforeach</div>
+        @endif
+    </section>
+
+    @if($anunciosRecientes->isNotEmpty())
+        <section class="campus-module-panel" aria-labelledby="anuncios-recientes-title"><div class="campus-dashboard-section-heading"><div><span>Información reciente</span><h2 id="anuncios-recientes-title">Anuncios</h2></div></div><div class="campus-calendar-upcoming">@foreach($anunciosRecientes as $anuncio)<a class="campus-calendar-upcoming__item" href="{{ route('campus.aulas.contenidos',$anuncio->aula_virtual_id) }}"><span class="campus-calendar-upcoming__date"><i class="bi bi-megaphone"></i></span><span><small>{{ $anuncio->aulaVirtual?->grupoHistorico?->nombre }}</small><strong>{{ $anuncio->titulo }}</strong><em>{{ $anuncio->publicado_at?->format('d/m/Y H:i') }}</em></span><i class="bi bi-chevron-right"></i></a>@endforeach</div></section>
+    @endif
 @endsection

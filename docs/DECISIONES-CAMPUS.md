@@ -123,3 +123,23 @@ La enumeración exacta del diccionario da 17 columnas en aula_evaluaciones y 12 
 - Los reportes se limitan a calificaciones internas, asistencia, tareas/entregas e intentos de evaluación. El docente puede filtrar por matrícula contextual; el estudiante queda restringido a su matrícula y solo ve calificaciones publicadas y resultados liberados y completamente revisados.
 - La exportación inicial es CSV UTF-8 con BOM y separador punto y coma. Todo valor que pueda iniciar una fórmula de hoja de cálculo se neutraliza antes de escribirlo. Las respuestas usan `no-store` y no incluyen rutas, metadatos privados ni archivos H05.
 - Ningún reporte calcula un porcentaje global, modifica `calificaciones_finales` ni traslada notas del Campus al registro oficial.
+
+## 21 de diciembre de 2026 — integración y cierre funcional
+
+- Los botones institucionales conservan `/campus` como página informativa pública y utilizan `login` y `campus.login` como accesos reales. Los enlaces Portal–Campus son explícitos: no autentican ni transfieren la sesión al otro guard.
+- La navegación general Asignaciones reúne tareas y evaluaciones de las aulas autorizadas. El estudiante solo consulta contenidos publicados; el docente conserva visibilidad de sus borradores y ningún filtro permite seleccionar un aula ajena.
+- El dashboard docente muestra entregas enviadas, no calificadas ni devueltas que requieren revisión. El dashboard estudiante muestra próximas tareas/evaluaciones publicadas. Ambos pueden mostrar anuncios publicados recientes dentro de su contexto autorizado.
+- El scheduler operativo mantiene `edma:bloquear-calificaciones` cada hora y `campus:sincronizar-aulas` diariamente a las 00:15, con prevención de solapamiento para la sincronización.
+
+## 21 de diciembre de 2026 — experiencia de evaluaciones
+
+- Consultar instrucciones no inicia ni consume un intento. La interfaz informa duración, disponibilidad e intentos antes de la acción explícita de inicio.
+- El intento muestra una pregunta a la vez, progreso y estado de guardado obtenido del servidor. La navegación visual respeta `libre` o `secuencial`; no sustituye `orden_actual`, `revision_respuesta`, los bloqueos ni el vencimiento servidor.
+- Los avisos del cliente a cinco y un minuto son informativos. `vence_at` continúa siendo la autoridad y la finalización automática utiliza el endpoint transaccional existente.
+- La pantalla final diferencia revisión pendiente y publicación pendiente. Nunca expone claves de respuesta ni una puntuación sin revisión y autorización de resultados.
+
+## 21 de diciembre de 2026 — optimización visual y demostración 16.2–16.5
+
+- Las etiquetas de asignaciones son estados visuales derivados en consulta; no agregan estados persistentes. Consideran publicación y fechas y, para estudiantes, el intento o la entrega de su matrícula: Pendiente, En curso, Entregada, En revisión, Calificada o Vencida.
+- Las portadas de aula se resuelven por segmento con recursos institucionales locales. Los segmentos sin imagen usan una alternativa gráfica institucional; no se almacenan rutas nuevas ni se depende de servicios externos.
+- El escenario P04 incorpora contenido de inglés identificado con `[PRUEBA 16]`, creado mediante los servicios ordinarios. Conserva sin consumir los intentos de las evaluaciones publicadas y no altera pagos, expedientes ni evaluaciones congeladas.

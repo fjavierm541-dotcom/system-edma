@@ -27,14 +27,6 @@
     </div>
 
     <div class="campus-navbar__right">
-        <span
-            class="campus-icon-button campus-icon-button--muted"
-            aria-label="Notificaciones: próximamente"
-            title="Notificaciones: próximamente"
-        >
-            <i class="bi bi-bell" aria-hidden="true"></i>
-        </span>
-
         <div class="dropdown">
             <button
                 type="button"

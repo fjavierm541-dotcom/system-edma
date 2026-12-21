@@ -1,20 +1,105 @@
 @extends('layouts.campus')
-@section('title', 'Intento de evaluación | Campus EDMA')
+
+@section('title', $evaluacion->actividad->contenido->titulo.' | Evaluación')
+
 @section('content')
-<x-campus.aula-encabezado :aula="$aula" :pagina="$paginaAula" />
-@if($errors->any())<div class="alert alert-danger campus-classroom-alert">{{ $errors->first() }}</div>@endif
-@if(session('success'))<div class="alert alert-success campus-classroom-alert">{{ session('success') }}</div>@endif
-<section class="campus-module-panel">
-    <div class="campus-sections__heading"><div><span class="campus-welcome__eyebrow">Intento {{ $intento->numero_intento }}</span><h2>{{ $evaluacion->actividad->contenido->titulo }}</h2></div><div class="campus-classroom-header__role" role="timer" data-evaluation-timer data-expires="{{ $intento->vence_at->toIso8601String() }}">Tiempo restante: <strong>--:--</strong></div></div>
-    @foreach($intento->preguntas as $respuesta)
-        @php($version=$respuesta->evaluacionPregunta->preguntaVersion)
-        <article class="campus-resource-card mb-3"><form method="POST" action="{{ route('campus.aulas.evaluaciones.respuestas.guardar', [$aula,$evaluacion,$intento,$respuesta]) }}">@csrf @method('PUT')<input type="hidden" name="revision_respuesta" value="{{ $respuesta->revision_respuesta }}"><h3>{{ $respuesta->orden }}. {{ $version->enunciado }}</h3><small>{{ $respuesta->evaluacionPregunta->puntos_maximos }} puntos</small>
-            @if(in_array($version->tipo,['seleccion_unica','verdadero_falso'])) @foreach($respuesta->opciones as $opcion)<label class="campus-check"><input type="radio" name="opciones[]" value="{{ $opcion->aula_pregunta_opcion_id }}" @checked($opcion->seleccionada)> {{ $opcion->preguntaOpcion->texto }}</label>@endforeach
-            @elseif($version->tipo==='seleccion_multiple') @foreach($respuesta->opciones as $opcion)<label class="campus-check"><input type="checkbox" name="opciones[]" value="{{ $opcion->aula_pregunta_opcion_id }}" @checked($opcion->seleccionada)> {{ $opcion->preguntaOpcion->texto }}</label>@endforeach
-            @else <textarea class="form-control my-3" name="respuesta_texto" rows="4">{{ $respuesta->respuesta_texto }}</textarea>@endif
-            <button class="btn btn-outline-primary">Guardar respuesta</button></form></article>
-    @endforeach
-    <form method="POST" action="{{ route('campus.aulas.evaluaciones.finalizar', [$aula,$evaluacion,$intento]) }}" onsubmit="return confirm('¿Finalizar y enviar la evaluación?')">@csrf<button class="campus-sections__submit">Finalizar evaluación</button></form>
-</section>
+    <div class="campus-exam" data-exam-root data-navigation="{{ $evaluacion->navegacion }}" data-total="{{ $totalPreguntas }}" data-answered="{{ $preguntasRespondidas }}">
+        <header class="campus-exam-header">
+            <div class="campus-exam-header__title">
+                <span>{{ str($evaluacion->actividad->categoria)->replace('_', ' ')->title() }} · Intento {{ $intento->numero_intento }}</span>
+                <h1>{{ $evaluacion->actividad->contenido->titulo }}</h1>
+            </div>
+            <div class="campus-exam-timer" role="timer" aria-live="off" data-evaluation-timer data-expires="{{ $intento->vence_at->toIso8601String() }}">
+                <i class="bi bi-clock-history" aria-hidden="true"></i>
+                <span>Tiempo restante<strong>--:--</strong></span>
+            </div>
+        </header>
+
+        <section class="campus-exam-progress" aria-label="Progreso de la evaluación">
+            <div class="campus-exam-progress__summary">
+                <span>Pregunta <strong data-current-number>1</strong> de {{ $totalPreguntas }}</span>
+                <span><strong data-answered-count>{{ $preguntasRespondidas }}</strong> respondidas · <strong data-pending-count>{{ max(0, $totalPreguntas - $preguntasRespondidas) }}</strong> pendientes</span>
+            </div>
+            <div class="progress" role="progressbar" aria-label="Preguntas respondidas" aria-valuemin="0" aria-valuemax="{{ $totalPreguntas }}" aria-valuenow="{{ $preguntasRespondidas }}">
+                <div class="progress-bar" data-exam-progress style="width: {{ $totalPreguntas ? ($preguntasRespondidas / $totalPreguntas) * 100 : 0 }}%"></div>
+            </div>
+            @if($evaluacion->navegacion === 'libre' && $intento->preguntas->count() > 1)
+                <nav class="campus-exam-question-nav" aria-label="Ir a una pregunta">
+                    @foreach($intento->preguntas as $respuesta)
+                        <button type="button" data-question-jump="{{ $loop->index }}" class="{{ $respuesta->respondida_at ? 'is-answered' : '' }}" aria-label="Pregunta {{ $respuesta->orden }}{{ $respuesta->respondida_at ? ', respondida' : ', pendiente' }}">{{ $respuesta->orden }}</button>
+                    @endforeach
+                </nav>
+            @endif
+        </section>
+
+        <div class="campus-exam-warning" data-time-warning hidden role="alert"></div>
+
+        @if($errors->any())
+            <div class="alert alert-danger campus-classroom-alert" role="alert"><i class="bi bi-exclamation-triangle-fill"></i> {{ $errors->first() }}</div>
+        @endif
+
+        <main class="campus-exam-questions">
+            @foreach($intento->preguntas as $respuesta)
+                @php
+                    $version = $respuesta->evaluacionPregunta->preguntaVersion;
+                @endphp
+                <article class="campus-exam-question" data-exam-question data-question-index="{{ $loop->index }}" data-question-order="{{ $respuesta->orden }}" data-responded="{{ $respuesta->respondida_at ? 'true' : 'false' }}" @if(!$loop->first) hidden @endif>
+                    <header>
+                        <div><span>Pregunta {{ $respuesta->orden }}</span><small>{{ str($version->tipo)->replace('_', ' ')->title() }}</small></div>
+                        <strong>{{ number_format((float) $respuesta->evaluacionPregunta->puntos_maximos, 2) }} puntos</strong>
+                    </header>
+                    <h2>{{ $version->enunciado }}</h2>
+
+                    <form method="POST" action="{{ route('campus.aulas.evaluaciones.respuestas.guardar', [$aula, $evaluacion, $intento, $respuesta]) }}" data-answer-form>
+                        @csrf @method('PUT')
+                        <input type="hidden" name="revision_respuesta" value="{{ $respuesta->revision_respuesta }}" data-answer-revision>
+                        <div class="campus-exam-answer-options">
+                            @if(in_array($version->tipo, ['seleccion_unica', 'verdadero_falso'], true))
+                                @foreach($respuesta->opciones as $opcion)
+                                    <label class="campus-exam-option"><input type="radio" name="opciones[]" value="{{ $opcion->aula_pregunta_opcion_id }}" @checked($opcion->seleccionada)><span><i class="bi bi-circle" aria-hidden="true"></i>{{ $opcion->preguntaOpcion->texto }}</span></label>
+                                @endforeach
+                            @elseif($version->tipo === 'seleccion_multiple')
+                                <p class="campus-exam-help"><i class="bi bi-info-circle"></i> Puedes seleccionar más de una opción.</p>
+                                @foreach($respuesta->opciones as $opcion)
+                                    <label class="campus-exam-option"><input type="checkbox" name="opciones[]" value="{{ $opcion->aula_pregunta_opcion_id }}" @checked($opcion->seleccionada)><span><i class="bi bi-square" aria-hidden="true"></i>{{ $opcion->preguntaOpcion->texto }}</span></label>
+                                @endforeach
+                            @else
+                                <label class="visually-hidden" for="respuesta-{{ $respuesta->id }}">Tu respuesta</label>
+                                <textarea class="form-control campus-exam-text-answer" id="respuesta-{{ $respuesta->id }}" name="respuesta_texto" rows="6" placeholder="Escribe tu respuesta aquí">{{ $respuesta->respuesta_texto }}</textarea>
+                            @endif
+                        </div>
+                        <div class="campus-exam-save-row">
+                            <button type="submit" class="btn btn-outline-primary" data-save-answer><i class="bi bi-cloud-arrow-up"></i> {{ $evaluacion->navegacion === 'secuencial' && $respuesta->orden < $totalPreguntas ? 'Guardar y continuar' : 'Guardar respuesta' }}</button>
+                            <span class="campus-exam-save-status {{ $respuesta->guardada_at ? 'is-saved' : '' }}" data-save-status aria-live="polite">
+                                <i class="bi {{ $respuesta->guardada_at ? 'bi-cloud-check-fill' : 'bi-cloud' }}" aria-hidden="true"></i>
+                                <span>{{ $respuesta->guardada_at ? 'Respuesta guardada' : 'Sin cambios guardados' }}</span>
+                            </span>
+                        </div>
+                    </form>
+                </article>
+            @endforeach
+        </main>
+
+        <footer class="campus-exam-footer">
+            <div class="campus-exam-navigation">
+                @if($evaluacion->navegacion === 'libre')
+                    <button type="button" class="btn btn-light" data-question-previous disabled><i class="bi bi-arrow-left"></i> Anterior</button>
+                    <button type="button" class="btn btn-primary" data-question-next>Siguiente <i class="bi bi-arrow-right"></i></button>
+                @else
+                    <span class="campus-exam-sequential-note"><i class="bi bi-signpost-split"></i> Navegación secuencial: no podrás volver a preguntas anteriores.</span>
+                @endif
+            </div>
+            <button type="button" class="campus-sections__submit" data-finalize-trigger><i class="bi bi-send-check"></i> Finalizar evaluación</button>
+        </footer>
+
+        <form id="finalizarEvaluacionForm" method="POST" action="{{ route('campus.aulas.evaluaciones.finalizar', [$aula, $evaluacion, $intento]) }}" data-finalize-form>@csrf</form>
+
+        <div class="modal fade" id="confirmarEntrega" tabindex="-1" aria-labelledby="confirmarEntregaTitulo" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered"><div class="modal-content campus-section-modal">
+                <div class="modal-header"><div><span class="campus-welcome__eyebrow">Confirmar entrega</span><h2 class="modal-title" id="confirmarEntregaTitulo">¿Finalizar la evaluación?</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+                <div class="modal-body"><p>Has respondido <strong data-modal-answered>{{ $preguntasRespondidas }}</strong> de {{ $totalPreguntas }} preguntas.</p><div class="alert alert-warning mb-0"><i class="bi bi-exclamation-triangle"></i> Después de entregar este intento no podrás modificar tus respuestas.</div></div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Seguir revisando</button><button type="submit" form="finalizarEvaluacionForm" class="campus-sections__submit"><i class="bi bi-send-check"></i> Entregar intento</button></div>
+            </div></div>
+        </div>
+    </div>
 @endsection
-@push('scripts')<script>(()=>{const el=document.querySelector('[data-evaluation-timer]');if(!el)return;const end=new Date(el.dataset.expires).getTime();const draw=()=>{const seconds=Math.max(0,Math.floor((end-Date.now())/1000));el.querySelector('strong').textContent=`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;if(seconds===0)location.reload();};draw();setInterval(draw,1000);})();</script>@endpush

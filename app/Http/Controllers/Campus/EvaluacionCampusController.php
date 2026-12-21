@@ -14,6 +14,7 @@ use App\Services\Campus\Aulas\AutorizarAulaVirtualService;
 use App\Services\Campus\Aulas\ResolverActorCampusService;
 use App\Services\Campus\Evaluaciones\GestionarEvaluacionesCampusService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -67,20 +68,46 @@ class EvaluacionCampusController extends Controller
         $user = $this->autorizarVista($request, $aulaVirtual);
         $esDocente = $autorizacion->puedeVerComoDocente($user, $aulaVirtual);
         $this->asegurarEvaluacion($aulaVirtual, $aulaEvaluacion);
-        $aulaEvaluacion->load(['actividad.contenido.seccion', 'actividad.bloqueCalificacion', 'preguntas.preguntaVersion.opciones', 'intentos.matricula.estudiante.persona', 'intentos.preguntas']);
+        $aulaEvaluacion->load(['actividad.contenido.seccion', 'actividad.bloqueCalificacion', 'preguntas.preguntaVersion.opciones', 'intentos.matricula.estudiante.persona', 'intentos.preguntas.evaluacionPregunta']);
         if (! $esDocente) {
             abort_unless($aulaEvaluacion->actividad->contenido->estado === 'publicado' && $aulaEvaluacion->actividad->contenido->seccion->estado === 'publicada', 403);
             $matricula = $this->matricula($resolver, $user, $aulaVirtual);
             $intentos = $aulaEvaluacion->intentos->where('matricula_id', $matricula->id);
+            $excepcion = $aulaEvaluacion->excepciones()->where('matricula_id', $matricula->id)
+                ->whereNull('revocado_at')->latest('autorizado_at')->first();
+            $intentosPermitidos = $aulaEvaluacion->intentos_maximos === null
+                ? null
+                : $aulaEvaluacion->intentos_maximos + (int) ($excepcion?->intentos_adicionales ?? 0);
+            $intentosDisponibles = $intentosPermitidos === null
+                ? null
+                : max(0, $intentosPermitidos - $intentos->count());
+            $disponibleDesde = $excepcion?->disponible_desde_autorizado ?? $aulaEvaluacion->disponible_desde;
+            $cierreAt = $excepcion?->cierre_autorizado ?? $aulaEvaluacion->cierre_at;
+            $cierreResultados = $cierreAt ?? $aulaVirtual->grupoHistorico?->fecha_fin?->copy()->endOfDay();
+            $resultadosDisponibles = $aulaEvaluacion->modo_resultados === 'inmediato'
+                || $aulaEvaluacion->resultados_liberados_at !== null
+                || ($aulaEvaluacion->modo_resultados === 'despues_cierre' && $cierreResultados?->isPast());
+            $puedeIniciar = $aulaVirtual->estado === 'activa'
+                && (! $disponibleDesde || now()->gte($disponibleDesde))
+                && (! $cierreAt || now()->lt($cierreAt))
+                && ($intentosDisponibles === null || $intentosDisponibles > 0);
         } else {
             $matricula = null;
             $intentos = $aulaEvaluacion->intentos;
+            $intentosPermitidos = $intentosDisponibles = null;
+            $disponibleDesde = $aulaEvaluacion->disponible_desde;
+            $cierreAt = $aulaEvaluacion->cierre_at;
+            $resultadosDisponibles = false;
+            $puedeIniciar = false;
         }
         $this->cargarAula($aulaVirtual);
 
         return view('campus.aulas.evaluaciones.show', [
             'aula' => $aulaVirtual, 'evaluacion' => $aulaEvaluacion, 'esDocente' => $esDocente,
             'matricula' => $matricula, 'intentos' => $intentos,
+            'intentosPermitidos' => $intentosPermitidos, 'intentosDisponibles' => $intentosDisponibles,
+            'disponibleDesde' => $disponibleDesde, 'cierreAt' => $cierreAt, 'puedeIniciar' => $puedeIniciar,
+            'resultadosDisponibles' => $resultadosDisponibles,
             'puedeGestionar' => $esDocente && Gate::forUser($user)->allows('manageSections', $aulaVirtual),
             'paginaAula' => 'asignaciones',
         ]);
@@ -137,27 +164,47 @@ class EvaluacionCampusController extends Controller
         $user = $this->autorizarVista($request, $aulaVirtual);
         $matricula = $this->matricula($resolver, $user, $aulaVirtual);
         abort_unless((int) $aulaIntento->aula_evaluacion_id === (int) $aulaEvaluacion->id && (int) $aulaIntento->matricula_id === (int) $matricula->id, 403);
+        if ($aulaIntento->estado !== 'en_curso') {
+            return redirect()->route('campus.aulas.evaluaciones.show', [$aulaVirtual, $aulaEvaluacion])
+                ->with('success', 'Este intento ya fue entregado.');
+        }
         if ($aulaIntento->estado === 'en_curso' && now()->gte($aulaIntento->vence_at)) {
             $servicio->finalizar($aulaIntento, 'tiempo');
             return redirect()->route('campus.aulas.evaluaciones.show', [$aulaVirtual, $aulaEvaluacion])->with('success', 'El intento finalizó al cumplirse el tiempo.');
         }
         $aulaIntento->load(['preguntas' => fn ($query) => $query->orderBy('orden'), 'preguntas.evaluacionPregunta.preguntaVersion', 'preguntas.opciones' => fn ($query) => $query->orderBy('orden'), 'preguntas.opciones.preguntaOpcion']);
+        $totalPreguntas = $aulaIntento->preguntas->count();
+        $preguntasRespondidas = $aulaIntento->preguntas->whereNotNull('respondida_at')->count();
         if ($aulaEvaluacion->navegacion === 'secuencial' && $aulaIntento->estado === 'en_curso') {
             $aulaIntento->setRelation('preguntas', $aulaIntento->preguntas->where('orden', $aulaIntento->orden_actual)->values());
         }
         $aulaEvaluacion->load('actividad.contenido.seccion');
         $this->cargarAula($aulaVirtual);
 
-        return view('campus.aulas.evaluaciones.intento', ['aula' => $aulaVirtual, 'evaluacion' => $aulaEvaluacion, 'intento' => $aulaIntento, 'paginaAula' => 'asignaciones']);
+        return view('campus.aulas.evaluaciones.intento', [
+            'aula' => $aulaVirtual, 'evaluacion' => $aulaEvaluacion, 'intento' => $aulaIntento,
+            'totalPreguntas' => $totalPreguntas, 'preguntasRespondidas' => $preguntasRespondidas,
+            'paginaAula' => 'asignaciones',
+        ]);
     }
 
-    public function guardarRespuesta(Request $request, AulaVirtual $aulaVirtual, AulaEvaluacion $aulaEvaluacion, AulaEvaluacionIntento $aulaIntento, AulaEvaluacionIntentoPregunta $aulaPreguntaIntento, ResolverActorCampusService $resolver, GestionarEvaluacionesCampusService $servicio): RedirectResponse
+    public function guardarRespuesta(Request $request, AulaVirtual $aulaVirtual, AulaEvaluacion $aulaEvaluacion, AulaEvaluacionIntento $aulaIntento, AulaEvaluacionIntentoPregunta $aulaPreguntaIntento, ResolverActorCampusService $resolver, GestionarEvaluacionesCampusService $servicio): RedirectResponse|JsonResponse
     {
         $user = $this->autorizarVista($request, $aulaVirtual);
         $matricula = $this->matricula($resolver, $user, $aulaVirtual);
         abort_unless((int) $aulaIntento->matricula_id === (int) $matricula->id && (int) $aulaIntento->aula_evaluacion_id === (int) $aulaEvaluacion->id, 403);
         $datos = $request->validate(['revision_respuesta' => ['required', 'integer', 'min:0'], 'respuesta_texto' => ['nullable', 'string', 'max:60000'], 'opciones' => ['nullable', 'array'], 'opciones.*' => ['integer']]);
-        $servicio->guardarRespuesta($aulaIntento, $aulaPreguntaIntento, $datos['revision_respuesta'], $datos['respuesta_texto'] ?? null, $datos['opciones'] ?? []);
+        $respuesta = $servicio->guardarRespuesta($aulaIntento, $aulaPreguntaIntento, $datos['revision_respuesta'], $datos['respuesta_texto'] ?? null, $datos['opciones'] ?? []);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'guardada' => true,
+                'respondida' => $respuesta->respondida_at !== null,
+                'revision_respuesta' => $respuesta->revision_respuesta,
+                'guardada_at' => $respuesta->guardada_at?->toIso8601String(),
+                'orden_actual' => $aulaIntento->fresh()->orden_actual,
+            ]);
+        }
 
         return back()->with('success', 'Respuesta guardada.');
     }
