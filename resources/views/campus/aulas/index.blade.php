@@ -58,48 +58,7 @@
     @else
         <div class="campus-aulas-grid">
             @foreach ($aulas as $aula)
-                @php
-                    $grupo = $aula->grupoHistorico;
-                    $nivel = $grupo?->nivelHistorico;
-                    $programa = $nivel?->programaHistorico;
-                    $periodo = $grupo?->periodoAcademicoHistorico;
-                    $segmento = match ($programa?->segmento) {
-                        'niños' => 'Niños',
-                        'jóvenes_adultos' => 'Jóvenes y adultos',
-                        default => str($programa?->segmento ?? 'Sin segmento')->replace('_', ' ')->title(),
-                    };
-                    $estadoEtiqueta = match ($aula->estado) {
-                        'preparacion' => 'Preparación',
-                        'activa' => 'Activa',
-                        'cerrada' => 'Cerrada',
-                        'archivada' => 'Archivada',
-                        default => str($aula->estado)->title(),
-                    };
-                @endphp
-
-                <article class="campus-aula-card">
-                    <div class="campus-aula-card__header">
-                        <span>{{ $programa?->nombre ?? 'Programa no disponible' }}</span>
-                        <span class="campus-aula-status campus-aula-status--{{ $aula->estado }}">{{ $estadoEtiqueta }}</span>
-                    </div>
-
-                    <div class="campus-aula-card__body">
-                        <span class="campus-aula-card__level">{{ $nivel?->nombre ?? 'Nivel no disponible' }}</span>
-                        <h2>{{ $grupo?->nombre ?? 'Grupo histórico' }}</h2>
-
-                        <dl>
-                            <div><dt>Segmento</dt><dd>{{ $segmento }}</dd></div>
-                            <div><dt>Período</dt><dd>{{ $periodo?->nombre ?? 'No disponible' }}</dd></div>
-                        </dl>
-                    </div>
-
-                    <div class="campus-aula-card__footer">
-                        <a href="{{ route('campus.aulas.show', $aula) }}">
-                            Ingresar al aula
-                            <i class="bi bi-arrow-right" aria-hidden="true"></i>
-                        </a>
-                    </div>
-                </article>
+                <x-campus.aula-card :aula="$aula" />
             @endforeach
         </div>
 

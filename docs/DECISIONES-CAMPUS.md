@@ -74,3 +74,17 @@ La enumeración exacta del diccionario da 17 columnas en aula_evaluaciones y 12 
 - Docentes vigentes acceden por asignación activa; estudiantes por matrícula actual activa/finalizada y estado visible del aula. Cambios de grupo, retiros y reasignaciones modifican el acceso sin trasladar evidencias.
 - H04 queda implementado para infraestructura: `withTrashed()` se limita a relaciones históricas previamente autorizadas. Una asignación docente histórica permite consulta solo de aula archivada; no concede gestión, no autoriza docentes ajenos y no restaura al estudiante acceso a un grupo anterior.
 - H05 permanece pendiente y no se exponen archivos ni sus metadatos.
+
+## 20 de diciembre de 2026 — inicio del Campus Docente
+
+- La ruta de Inicio del Campus presenta un dashboard funcional solo al rol Docente; el Inicio del Estudiante permanece provisional hasta su etapa autorizada.
+- Los indicadores docentes se calculan exclusivamente sobre asignaciones activas autorizadas: aulas en estado activa y estudiantes distintos con matrícula activa en dichas aulas. No se incorporan indicadores de módulos posteriores.
+- Inicio muestra hasta cuatro aulas, priorizando las activas, y reutiliza la misma tarjeta institucional de Mis aulas. El acceso completo continúa en `campus.aulas` y cada detalle conserva su autorización por política.
+- La preparación persistente solicitada para Shelsy se detuvo porque su único pago aprobado pertenece a un período cuya matrícula terminó el 08-09-2026. Se mantiene la regla de coincidencia entre pago y período vigente; no se autoriza alterar fechas históricas, reasignar pagos ni crear comprobantes de prueba para sortearla.
+
+## 20 de diciembre de 2026 — inicio del Campus Estudiante y escenario P04
+
+- El Inicio del Estudiante muestra únicamente aulas derivadas de matrículas activas o finalizadas del estudiante autenticado. Prioriza aulas activas y admite aulas cerradas solo durante `acceso_estudiantes_hasta`; preparación, archivo, retiros y aulas ajenas permanecen excluidos.
+- La tarjeta común de aula incorpora el docente principal activo, precargado junto con programa, nivel y período. La política del aula conserva la decisión final sobre cada acceso directo.
+- El dashboard estudiantil prioriza aulas y no presenta estadísticas administrativas ni controles de asignaciones o calendario aún no funcionales.
+- La autorización posterior permitió crear un escenario completamente nuevo identificado como `PRUEBA CAMPUS P04 2026-12-20`. Los pagos y comprobantes son ficticios, explícitamente no bancarios, y se procesaron mediante los servicios existentes; no se alteraron los pagos históricos ni la contraseña de Shelsy.

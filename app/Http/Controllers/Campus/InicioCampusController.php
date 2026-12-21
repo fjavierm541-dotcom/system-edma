@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Campus;
 
 use App\Http\Controllers\Controller;
+use App\Services\Campus\Docentes\ObtenerDashboardDocenteService;
+use App\Services\Campus\Estudiantes\ObtenerDashboardEstudianteService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -37,8 +39,37 @@ class InicioCampusController extends Controller
         ],
     ];
 
-    public function inicio(Request $request): View
-    {
+    public function inicio(
+        Request $request,
+        ObtenerDashboardDocenteService $dashboardDocente,
+        ObtenerDashboardEstudianteService $dashboardEstudiante
+    ): View {
+        $user = $request->user('campus');
+        abort_unless($user, 403);
+
+        if ($user->tieneRolActivo('Docente')) {
+            $user->loadMissing('persona');
+
+            return view('campus.docente.inicio', [
+                'usuario' => $user,
+                ...$dashboardDocente->ejecutar($user),
+            ]);
+        }
+
+        if ($user->tieneRolActivo('Estudiante')) {
+            $user->loadMissing('persona');
+            $nombres = collect([
+                $user->persona?->primer_nombre,
+                $user->persona?->segundo_nombre,
+            ])->filter()->implode(' ');
+
+            return view('campus.estudiante.inicio', [
+                'usuario' => $user,
+                'nombres' => $nombres ?: 'estudiante',
+                'aulas' => $dashboardEstudiante->ejecutar($user),
+            ]);
+        }
+
         return $this->mostrar($request, 'inicio');
     }
 

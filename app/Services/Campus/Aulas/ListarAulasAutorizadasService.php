@@ -14,8 +14,7 @@ class ListarAulasAutorizadasService
     public function __construct(
         private readonly ResolverActorCampusService $resolver,
         private readonly SincronizarAulasVirtualesService $sincronizar
-    ) {
-    }
+    ) {}
 
     public function ejecutar(User $user, ?string $buscar, ?string $estado): LengthAwarePaginator
     {
@@ -103,6 +102,7 @@ class ListarAulasAutorizadasService
         $consulta->with([
             'grupoHistorico.nivelHistorico.programaHistorico',
             'grupoHistorico.periodoAcademicoHistorico',
+            'grupoHistorico.docentes.docente.empleado.persona',
         ]);
 
         if (filled($buscar)) {

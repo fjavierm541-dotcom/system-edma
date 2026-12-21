@@ -70,3 +70,55 @@ No se creó grupo, matrícula ni aula, porque hacerlo alteraría su expediente s
 ## Pruebas
 
 `tests/Feature/CampusAulasInfraestructuraTest.php` usa exclusivamente `system_edma_testing`, la cuenta `edma_testing`, FK activas, transacciones reversibles y datos ficticios. Verifica creación/idempotencia, grupos existentes, estados, autorización, cambio de grupo, retiro, reasignación, H04, URLs directas, filtros y estado vacío.
+
+## Inicio del Campus Docente
+
+El punto 03 incorpora una pantalla principal exclusiva para usuarios con rol Docente. La ruta compartida `campus.inicio` conserva la vista provisional del estudiante y selecciona el dashboard docente solo cuando el actor autenticado posee ese rol activo.
+
+`ObtenerDashboardDocenteService` parte del docente activo asociado a la persona autenticada y limita todas las consultas a `grupo_docentes.activo = true`. El resumen muestra:
+
+- cantidad de aulas en estado `activa` dentro de las asignaciones vigentes;
+- cantidad de estudiantes distintos con matrícula `activa` en esas aulas, sin duplicar a un estudiante presente en más de un grupo;
+- hasta cuatro aulas relevantes, ordenadas por estado (activas primero) y por creación descendente.
+
+Un usuario autorizado por rol que aún no posea expediente docente activo recibe el mismo dashboard en estado vacío; no obtiene datos académicos ni un permiso implícito sobre aulas.
+
+Las relaciones de programa, nivel y período se precargan para evitar N+1. El componente Blade `components.campus.aula-card` es compartido por Inicio docente y Mis aulas. No se consultan tareas, evaluaciones, asistencia, calificaciones, archivos ni metadatos privados.
+
+## Preparación manual solicitada para Shelsy (20-12-2026)
+
+La prevalidación de solo lectura en `system_edma` encontró:
+
+- estudiante 1, Shelsy Leonela Lovo Estrada (`EDMA-2026-0001`), activa y autorizada para nivel 6, A0 del programa Diplomado de Inglés para niños;
+- pago aprobado 1 (`EDMA-PAG-2026-00001`) por L 700.00, con comprobante real y aún sin matrícula, asociado al período 1;
+- período 1 (`EDMA-PER-2026-001`) con cierre de matrícula el 08-09-2026;
+- grupos compatibles 3 y 4, ambos históricos respecto de la fecha actual, con horarios y docentes activos, pero sin aula y sin matrícula de Shelsy.
+
+El flujo `CrearMatriculaService` exige que el pago aprobado pertenezca al único período cuya ventana de matrícula esté vigente. No existe pago aprobado de Shelsy para un período actual. Se detuvo solo la preparación de datos: no se alteraron fechas históricas, no se reasignó el pago, no se fabricó comprobante y no se crearon registros parciales. Para completar el escenario, Administración debe habilitar un período académico real y registrar/aprobar por el flujo ordinario un pago de Shelsy para ese mismo período; después podrá ejecutarse la matrícula y la creación anticipada administrativa del aula mediante el servicio existente.
+
+## Inicio del Campus Estudiante
+
+El punto 04 sustituye la vista provisional del estudiante por un dashboard orientado a sus aulas. `ObtenerDashboardEstudianteService` resuelve el expediente activo desde el usuario del guard `campus` y construye el conjunto autorizado exclusivamente con matrículas `activa` o `finalizada` del grupo actual.
+
+La consulta sincroniza solo esos grupos y muestra hasta cuatro aulas, ordenadas con las activas primero. Son visibles:
+
+- aulas `activa`;
+- aulas `cerrada` mientras `acceso_estudiantes_hasta` no haya vencido.
+
+No se muestran aulas en preparación o archivadas, matrículas retiradas/canceladas/rechazadas ni aulas de otros estudiantes. `AulaVirtualPolicy` continúa siendo la autorización final de cada acceso directo y devuelve 403 para recursos ajenos. Programa, nivel, período y asignaciones docentes se precargan; la tarjeta compartida muestra únicamente los nombres de docentes activos y evita consultas N+1.
+
+El dashboard no incorpora estadísticas, tareas, evaluaciones, asistencia ni calendario. Un usuario sin expediente estudiantil activo o sin aulas autorizadas recibe un estado vacío sin datos académicos.
+
+## Escenario persistente P04 en desarrollo
+
+El 20-12-2026 se preparó en `system_edma` el escenario transaccional identificado por `PRUEBA CAMPUS P04 2026-12-20`. Se reutilizaron el programa 1, nivel 6 A0 y horarios activos; los demás registros son nuevos y están identificados como prueba.
+
+- Período 2, `EDMA-PER-2026-002`, matrícula del 15 al 19-12-2026, clases del 20-12-2026 al 20-03-2027, estado `en_curso`.
+- Grupo 6, `EDMA-GRP-2026-006`, Grupo A, lunes y miércoles 16:00–17:00; docente `EDMA-DOC-2026-0004`; aula 1 activa.
+- Grupo 7, `EDMA-GRP-2026-007`, Grupo B, martes y jueves 17:00–18:00; docente `EDMA-DOC-2026-0005`; aula 2 activa.
+- Matrículas activas: `EDMA-MAT-2026-00001` (Shelsy, Grupo A), `EDMA-MAT-2026-00002` (`EDMA-2026-0002`, Grupo A) y `EDMA-MAT-2026-00003` (`EDMA-2026-0003`, Grupo B).
+- Pagos nuevos aprobados: `EDMA-PAG-2026-00003`, `00004` y `00005`, todos por L 700.00 y vinculados a sus matrículas.
+
+Los pagos se registraron mediante `RegistrarPagoEstudianteService`, se aprobaron con `AprobarPagoService` y las matrículas se generaron con `CrearMatriculaService`. Sus comprobantes PNG indican de forma visible **COMPROBANTE FICTICIO DE PRUEBA — NO VÁLIDO — NO BANCARIO** y sus referencias comienzan con `PRUEBA-NO-VALIDA-P04`. La secuencia temporal se ejecutó con reloj controlado: pagos/matrículas el 18-12, cierre el 19-12 y activación el 20-12. La sincronización automática creó ambas aulas.
+
+Los pagos históricos 1 y 2 de Shelsy conservaron período, matrícula, estado y fecha de actualización. Su usuario y contraseña tampoco fueron modificados. Las cuatro cuentas nuevas requieren cambio de contraseña temporal en el primer acceso; las contraseñas no se almacenan en esta documentación.

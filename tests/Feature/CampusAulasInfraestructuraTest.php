@@ -65,7 +65,7 @@ class CampusAulasInfraestructuraTest extends TestCase
         $this->assertSame(0, $this->connection->transactionLevel());
         $this->connection->beginTransaction();
         Carbon::setTestNow('2031-06-15 10:00:00');
-        $this->prefix = 'A' . bin2hex(random_bytes(4));
+        $this->prefix = 'A'.bin2hex(random_bytes(4));
     }
 
     protected function tearDown(): void
@@ -249,6 +249,121 @@ class CampusAulasInfraestructuraTest extends TestCase
             ->assertSee('No hay aulas disponibles');
     }
 
+    public function test_inicio_docente_muestra_conteos_unicos_aulas_autorizadas_y_estado_vacio(): void
+    {
+        $docente = $this->crearDocenteConUsuario('9501');
+        $otroDocente = $this->crearDocenteConUsuario('9502');
+        $contextos = collect(range(1, 5))->map(
+            fn () => $this->crearContextoAcademico('2031-06-01', '2031-08-31', '2031-05-31')
+        );
+        $contextoAjeno = $this->crearContextoAcademico('2031-06-01', '2031-08-31', '2031-05-31');
+        $estudianteUno = $this->crearEstudianteConUsuario('9503', $contextos->first()['nivel_id']);
+        $estudianteDos = $this->crearEstudianteConUsuario('9504', $contextos->last()['nivel_id']);
+        $estudianteAjeno = $this->crearEstudianteConUsuario('9505', $contextoAjeno['nivel_id']);
+
+        foreach ($contextos as $indice => $contexto) {
+            $this->crearAsignacion($docente['docente_id'], $contexto['grupo']->id, true);
+            $this->crearMatricula(
+                $indice === 4 ? $estudianteDos['estudiante_id'] : $estudianteUno['estudiante_id'],
+                $contexto['grupo']->id,
+                'activa'
+            );
+        }
+
+        $this->crearAsignacion($otroDocente['docente_id'], $contextoAjeno['grupo']->id, true);
+        $this->crearMatricula($estudianteAjeno['estudiante_id'], $contextoAjeno['grupo']->id, 'activa');
+        $this->app->make(CrearAulaVirtualService::class)->ejecutar($contextoAjeno['grupo']);
+
+        $respuesta = $this->autenticarCampus($docente['user'])
+            ->get(route('campus.inicio'));
+
+        $respuesta
+            ->assertOk()
+            ->assertViewIs('campus.docente.inicio')
+            ->assertViewHas('cantidadAulasActivas', 5)
+            ->assertViewHas('cantidadEstudiantesActivos', 2)
+            ->assertViewHas('aulas', fn ($aulas) => $aulas->count() === 4
+                && $aulas->every(fn ($aula) => $aula->estado === 'activa'))
+            ->assertSee('Campus Docente')
+            ->assertSee('Ver todas')
+            ->assertDontSee($contextos->first()['grupo']->nombre)
+            ->assertDontSee($contextoAjeno['grupo']->nombre);
+
+        $sinAulas = $this->crearDocenteConUsuario('9506');
+        $this->autenticarCampus($sinAulas['user'])
+            ->get(route('campus.inicio'))
+            ->assertOk()
+            ->assertViewHas('cantidadAulasActivas', 0)
+            ->assertViewHas('cantidadEstudiantesActivos', 0)
+            ->assertSee('Aún no tienes aulas disponibles');
+
+        $this->autenticarCampus($estudianteUno['user'])
+            ->get(route('campus.inicio'))
+            ->assertOk()
+            ->assertViewIs('campus.estudiante.inicio')
+            ->assertSee('Campus Estudiante')
+            ->assertDontSee('Campus Docente');
+    }
+
+    public function test_inicio_estudiante_respeta_matriculas_estados_politica_aislamiento_y_estado_vacio(): void
+    {
+        $activa = $this->crearContextoAcademico('2031-06-01', '2031-08-31', '2031-05-31');
+        $cerrada = $this->crearContextoAcademico('2031-03-01', '2031-05-31', '2031-02-28');
+        $archivada = $this->crearContextoAcademico('2031-02-01', '2031-04-30', '2031-01-31');
+        $ajena = $this->crearContextoAcademico('2031-06-01', '2031-08-31', '2031-05-31');
+        $retirada = $this->crearContextoAcademico('2031-06-01', '2031-08-31', '2031-05-31');
+        $estudiante = $this->crearEstudianteConUsuario('9601', $activa['nivel_id']);
+        $otroEstudiante = $this->crearEstudianteConUsuario('9602', $ajena['nivel_id']);
+        $sinAulas = $this->crearEstudianteConUsuario('9603', $activa['nivel_id']);
+        $docente = $this->crearDocenteConUsuario('9604');
+
+        foreach ([$activa, $cerrada, $archivada, $ajena, $retirada] as $contexto) {
+            $this->crearAsignacion($docente['docente_id'], $contexto['grupo']->id, true);
+        }
+
+        $this->crearMatricula($estudiante['estudiante_id'], $activa['grupo']->id, 'activa');
+        $this->crearMatricula($estudiante['estudiante_id'], $cerrada['grupo']->id, 'finalizada');
+        $this->crearMatricula($estudiante['estudiante_id'], $archivada['grupo']->id, 'finalizada');
+        $this->crearMatricula($estudiante['estudiante_id'], $retirada['grupo']->id, 'retirada');
+        $this->crearMatricula($otroEstudiante['estudiante_id'], $ajena['grupo']->id, 'activa');
+
+        $crearAula = $this->app->make(CrearAulaVirtualService::class);
+        $crearAula->ejecutar($cerrada['grupo'], true);
+        $crearAula->ejecutar($archivada['grupo'], true);
+
+        $respuesta = $this->autenticarCampus($estudiante['user'])
+            ->get(route('campus.inicio'));
+
+        $respuesta
+            ->assertOk()
+            ->assertViewIs('campus.estudiante.inicio')
+            ->assertSee('Campus Estudiante')
+            ->assertSee($activa['grupo']->nombre)
+            ->assertSee($cerrada['grupo']->nombre)
+            ->assertSee('Docente9604 Prueba')
+            ->assertDontSee($archivada['grupo']->nombre)
+            ->assertDontSee($ajena['grupo']->nombre)
+            ->assertDontSee($retirada['grupo']->nombre);
+
+        $this->assertSame(
+            ['activa', 'cerrada'],
+            $respuesta->viewData('aulas')->pluck('estado')->all()
+        );
+
+        $aulaArchivada = AulaVirtual::query()->where('grupo_id', $archivada['grupo']->id)->firstOrFail();
+        $this->get(route('campus.aulas.show', $aulaArchivada))->assertForbidden();
+
+        $this->app->make(CrearAulaVirtualService::class)->ejecutar($ajena['grupo']);
+        $aulaAjena = AulaVirtual::query()->where('grupo_id', $ajena['grupo']->id)->firstOrFail();
+        $this->get(route('campus.aulas.show', $aulaAjena))->assertForbidden();
+
+        $this->autenticarCampus($sinAulas['user'])
+            ->get(route('campus.inicio'))
+            ->assertOk()
+            ->assertViewHas('aulas', fn ($aulas) => $aulas->isEmpty())
+            ->assertSee('Aún no tienes aulas disponibles');
+    }
+
     /** @return array{grupo: Grupo, programa: string, nivel_id: int} */
     private function crearContextoAcademico(string $inicio, string $fin, ?string $finMatricula): array
     {
@@ -377,7 +492,7 @@ class CampusAulasInfraestructuraTest extends TestCase
     private function crearMatricula(int $estudiante, int $grupo, string $estado): int
     {
         return $this->insertar('matriculas', [
-            'codigo_matricula' => 'M' . $this->prefix . bin2hex(random_bytes(2)),
+            'codigo_matricula' => 'M'.$this->prefix.bin2hex(random_bytes(2)),
             'estudiante_id' => $estudiante,
             'grupo_id' => $grupo,
             'fecha_matricula' => '2031-05-15',
