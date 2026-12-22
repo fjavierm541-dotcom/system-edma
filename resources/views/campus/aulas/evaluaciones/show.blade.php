@@ -24,18 +24,18 @@
     <div class="campus-evaluation-facts" aria-label="Resumen de la evaluación">
         <div><i class="bi bi-list-check" aria-hidden="true"></i><span><strong>{{ $evaluacion->preguntas->count() }}</strong> preguntas</span></div>
         <div><i class="bi bi-award" aria-hidden="true"></i><span><strong>{{ number_format((float) $evaluacion->actividad->puntos_maximos, 2) }}</strong> puntos</span></div>
-        <div><i class="bi bi-clock" aria-hidden="true"></i><span><strong>{{ $evaluacion->duracion_minutos ? $evaluacion->duracion_minutos.' min' : 'Sin duración fija' }}</strong></span></div>
-        <div><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span><strong>{{ $evaluacion->intentos_maximos ?? 'Sin límite' }}</strong> intentos</span></div>
+        <div><i class="bi bi-clock" aria-hidden="true"></i><span><strong>{{ $condiciones['duracion'] ? $condiciones['duracion'].' min' : 'Sin duración fija' }}</strong></span></div>
+        <div><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span><strong>{{ $condiciones['intentos'] ?? 'Sin límite' }}</strong> intentos</span></div>
     </div>
+    @if($panelExcepciones)
+        @include('campus.aulas.excepciones.panel')
+    @endif
 
     @if($esDocente)
         <div class="campus-evaluation-layout">
             <section class="campus-module-panel" aria-labelledby="questions-title">
                 <div class="campus-sections__heading">
                     <div><span class="campus-welcome__eyebrow">Configuración docente</span><h2 id="questions-title">Preguntas</h2><p>La suma de puntos debe coincidir con el máximo antes de publicar.</p></div>
-                    @if($puedeGestionar && !$evaluacion->congelada_at)
-                        <button class="campus-sections__create" data-bs-toggle="modal" data-bs-target="#nuevaPregunta"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar pregunta</button>
-                    @endif
                 </div>
 
                 <div class="campus-evaluation-question-list">
@@ -48,6 +48,7 @@
                             <div>
                                 <div class="campus-evaluation-question-summary__meta"><span>{{ str($version->tipo)->replace('_', ' ')->title() }}</span><span>{{ number_format((float) $pregunta->puntos_maximos, 2) }} puntos</span><span>{{ $version->modo_calificacion === 'automatica' ? 'Calificación automática' : 'Revisión manual' }}</span></div>
                                 <h3>{{ $version->enunciado }}</h3>
+                                @include('campus.aulas.evaluaciones.apoyo', ['pregunta' => $pregunta])
                                 @if($version->opciones->isNotEmpty())
                                     <ul class="campus-evaluation-answer-key">
                                         @foreach($version->opciones->sortBy('orden') as $opcion)
@@ -65,7 +66,7 @@
                 @if($puedeGestionar)
                     <div class="campus-evaluation-actions">
                         <form method="POST" action="{{ route('campus.aulas.evaluaciones.estado', [$aula, $evaluacion]) }}">@csrf @method('PATCH')<input type="hidden" name="estado" value="{{ $evaluacion->actividad->contenido->estado === 'publicado' ? 'borrador' : 'publicado' }}"><button class="btn {{ $evaluacion->actividad->contenido->estado === 'publicado' ? 'btn-outline-secondary' : 'btn-primary' }}"><i class="bi {{ $evaluacion->actividad->contenido->estado === 'publicado' ? 'bi-eye-slash' : 'bi-snow' }}" aria-hidden="true"></i> {{ $evaluacion->actividad->contenido->estado === 'publicado' ? 'Ocultar evaluación' : 'Publicar y congelar' }}</button></form>
-                        @if($evaluacion->modo_resultados === 'manual' && !$evaluacion->resultados_liberados_at)
+                        @if(in_array($aula->estado, ['activa', 'cerrada'], true) && $evaluacion->modo_resultados === 'manual' && !$evaluacion->resultados_liberados_at)
                             <form method="POST" action="{{ route('campus.aulas.evaluaciones.resultados', [$aula, $evaluacion]) }}">@csrf @method('PATCH')<button class="btn btn-outline-primary"><i class="bi bi-send-check"></i> Publicar resultados revisados</button></form>
                         @elseif($evaluacion->resultados_liberados_at)
                             <span class="campus-evaluation-published"><i class="bi bi-check-circle-fill"></i> Resultados publicados</span>
@@ -84,9 +85,18 @@
                         <article class="campus-evaluation-attempt-card">
                             <header><div><strong>{{ $intento->matricula?->estudiante?->persona?->nombre_completo ?? $intento->matricula?->codigo_matricula }}</strong><small>Intento {{ $intento->numero_intento }} · {{ str($intento->estado)->replace('_', ' ')->title() }}</small></div><span class="badge {{ $pendientes->isEmpty() ? 'text-bg-success' : 'text-bg-warning' }}">{{ $pendientes->isEmpty() ? 'Revisado' : $pendientes->count().' pendiente(s)' }}</span></header>
                             <p class="campus-evaluation-attempt-score">{{ number_format((float) $intento->preguntas->whereNotNull('puntos_obtenidos')->sum('puntos_obtenidos'), 2) }} puntos revisados</p>
+                            @if($intento->estado === 'enviado')
+                                @foreach($intento->preguntas as $respuestaArchivo)
+                                    @foreach($respuestaArchivo->archivos as $vinculo)
+                                        <div class="px-3 pb-2">
+                                            <a class="text-break" href="{{ route('campus.aulas.evaluaciones.evidencia', [$aula, $evaluacion, $intento, $vinculo]) }}"><i class="bi bi-paperclip"></i> Pregunta {{ $respuestaArchivo->orden }} · {{ $vinculo->archivo->nombre_original }}</a>
+                                        </div>
+                                    @endforeach
+                                @endforeach
+                            @endif
                             @foreach($pendientes as $respuesta)
                                 <form class="campus-evaluation-review" method="POST" action="{{ route('campus.aulas.evaluaciones.calificar', [$aula, $evaluacion, $respuesta]) }}">@csrf @method('PUT')
-                                    <div class="campus-evaluation-review__answer"><small>Respuesta {{ $respuesta->orden }}</small><p>{{ $respuesta->respuesta_texto ?: 'Sin respuesta textual' }}</p></div>
+                                    <div class="campus-evaluation-review__answer"><small>Respuesta {{ $respuesta->orden }}</small><p>{{ $respuesta->respuesta_texto ?: ($respuesta->archivos->isNotEmpty() ? 'Archivo adjunto' : 'Sin respuesta textual') }}</p></div>
                                     <label>Puntos<input class="form-control" type="number" step="0.01" min="0" max="{{ $respuesta->evaluacionPregunta->puntos_maximos }}" name="puntos_obtenidos" required></label>
                                     <label>Motivo<input class="form-control" name="motivo" maxlength="2000" required></label>
                                     <label class="campus-form-span">Retroalimentación<textarea class="form-control" name="retroalimentacion" rows="2" maxlength="16000"></textarea></label>
@@ -106,6 +116,7 @@
         @endphp
         <section class="campus-module-panel campus-evaluation-briefing" aria-labelledby="instructions-title">
             <div class="campus-evaluation-briefing__instructions">
+                @if($condiciones['individual'])<span class="badge text-bg-primary mb-2">Condiciones individuales autorizadas</span>@endif
                 <span class="campus-welcome__eyebrow">Antes de comenzar</span><h2 id="instructions-title">Instrucciones</h2>
                 <p>{{ $evaluacion->actividad->contenido->descripcion ?: 'Responde cada pregunta con atención y verifica que tus respuestas queden guardadas antes de entregar.' }}</p>
                 <div class="campus-evaluation-dates"><span><i class="bi bi-calendar-check"></i><strong>Disponible desde</strong>{{ $disponibleDesde?->format('d/m/Y H:i') ?? 'Sin fecha específica' }}</span><span><i class="bi bi-calendar-x"></i><strong>Cierre</strong>{{ $cierreAt?->format('d/m/Y H:i') ?? 'Según cierre del aula' }}</span></div>
@@ -144,20 +155,4 @@
         </section>
     @endif
 
-    @if($esDocente && $puedeGestionar && !$evaluacion->congelada_at)
-        <div class="modal fade" id="nuevaPregunta" tabindex="-1" aria-labelledby="nuevaPreguntaTitulo" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content campus-section-modal">
-            <form method="POST" action="{{ route('campus.aulas.evaluaciones.preguntas.store', [$aula, $evaluacion]) }}" data-evaluation-question-form>@csrf
-                <div class="modal-header"><div><span class="campus-welcome__eyebrow">Banco del aula</span><h2 class="modal-title" id="nuevaPreguntaTitulo">Agregar pregunta</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
-                <div class="modal-body campus-form-grid">
-                    <label>Tipo<select class="form-select" name="tipo" data-question-type><option value="seleccion_unica">Selección única</option><option value="seleccion_multiple">Selección múltiple</option><option value="verdadero_falso">Verdadero/falso</option><option value="respuesta_corta">Respuesta corta</option><option value="respuesta_abierta">Respuesta abierta</option></select></label>
-                    <label>Calificación<select class="form-select" name="modo_calificacion" data-grading-mode><option value="automatica">Automática</option><option value="manual">Manual</option></select></label>
-                    <label class="campus-form-span">Enunciado<textarea class="form-control" name="enunciado" rows="4" required></textarea></label><label>Puntos<input class="form-control" type="number" name="puntos_maximos" step="0.01" min="0.01" required></label>
-                    <label class="campus-check" data-case-sensitive><input type="checkbox" name="distingue_mayusculas" value="1"> Distinguir mayúsculas en respuesta corta</label>
-                    <fieldset class="campus-form-span campus-evaluation-options" data-question-options><legend>Opciones <small>Marca la respuesta correcta</small></legend>@for($i = 0; $i < 5; $i++)<div class="input-group mb-2" data-option-row><span class="input-group-text"><input class="form-check-input mt-0" type="checkbox" name="opciones[{{ $i }}][es_correcta]" value="1" aria-label="Marcar opción {{ $i + 1 }} como correcta"></span><input class="form-control" name="opciones[{{ $i }}][texto]" placeholder="Opción {{ $i + 1 }}"></div>@endfor</fieldset>
-                    <label class="campus-form-span" data-short-answers>Respuestas aceptadas <small>Una por línea</small><textarea class="form-control" id="respuestasTexto" rows="4"></textarea></label><div id="respuestasInputs"></div>
-                </div>
-                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="campus-sections__submit">Agregar pregunta</button></div>
-            </form>
-        </div></div></div>
-    @endif
 @endsection

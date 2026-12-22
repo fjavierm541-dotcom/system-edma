@@ -14,12 +14,17 @@
         <p>{{ $tarea->actividad->contenido->descripcion }}</p>
         <div class="campus-task-meta">
             @if($tarea->disponible_desde)<span>Disponible: {{ $tarea->disponible_desde->format('d/m/Y H:i') }}</span>@endif
-            @if($tarea->fecha_limite)<span>Fecha límite: {{ $tarea->fecha_limite->format('d/m/Y H:i') }}</span>@endif
-            @if($tarea->cierre_entregas)<span>Cierre: {{ $tarea->cierre_entregas->format('d/m/Y H:i') }}</span>@endif
+            @if($condiciones['limite'])<span>Fecha límite: {{ $condiciones['limite']->format('d/m/Y H:i') }}</span>@endif
+            @if($condiciones['cierre_efectivo'])<span>Cierre: {{ $condiciones['cierre_efectivo']->format('d/m/Y H:i') }}</span>@endif
+            @if(!$esDocente)<span>Intentos: {{ $condiciones['intentos'] ?? 'Sin límite' }}</span><span>Reenvío: {{ $condiciones['reenvio'] ? 'Permitido' : 'Según autorización' }}</span>@endif
             <span>{{ $tarea->actividad->puntos_maximos !== null ? number_format((float)$tarea->actividad->puntos_maximos, 2).' puntos' : 'Práctica sin puntos' }}</span>
         </div>
         <p><strong>Modalidades:</strong> {{ $tarea->modalidades->pluck('modalidad')->map(fn($m) => str($m)->replace('_', ' ')->title())->implode(', ') }}</p>
+        @if(!$esDocente && $condiciones['individual'])<span class="badge text-bg-primary">Condiciones individuales autorizadas</span>@endif
     </section>
+    @if($panelExcepciones)
+        @include('campus.aulas.excepciones.panel')
+    @endif
 
     @if (!$esDocente)
         @php $entrega = $entregas->first(); @endphp

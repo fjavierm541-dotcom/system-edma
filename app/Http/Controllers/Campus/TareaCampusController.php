@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Campus;
 
+use App\Services\Campus\Excepciones\CondicionesIndividualesCampusService;
+use App\Services\Campus\Excepciones\ConsultarExcepcionesCampusService;
+
 use App\Http\Controllers\Controller;
 use App\Models\AulaBloqueCalificacion;
 use App\Models\AulaSeccion;
@@ -84,19 +87,16 @@ class TareaCampusController extends Controller
             abort_unless($matricula, 403);
             $entregas = $aulaTarea->entregas->where('matricula_id', $matricula->id);
             $entrega = $entregas->first();
-            $excepcion = $entrega?->excepciones?->whereNull('revocado_at')->sortByDesc('autorizado_at')->first();
+            $condiciones = CondicionesIndividualesCampusService::tarea($aulaTarea, $entrega?->excepciones()->whereNull('revocado_at')->get() ?? [], $aulaVirtual);
             $enviadas = $entrega?->versiones?->where('estado', 'enviada')->count() ?? 0;
-            $maximo = $aulaTarea->intentos_maximos;
-            $limiteIntentos = $maximo === null || $enviadas < $maximo + (int) ($excepcion?->intentos_adicionales ?? 0);
+            $maximo = $condiciones['intentos'];
+            $limiteIntentos = $maximo === null || $enviadas < $maximo;
             $permiteNuevo = $enviadas === 0
-                || $aulaTarea->permite_reenvio
-                || (bool) $excepcion?->autoriza_reenvio
+                || $condiciones['reenvio']
                 || (bool) $entrega?->versiones?->contains(fn ($version) => $version->devuelta_at !== null);
-            $limite = $excepcion?->fecha_limite_autorizada ?? $aulaTarea->fecha_limite;
-            $cierre = $excepcion?->cierre_autorizado ?? $aulaTarea->cierre_entregas;
+            $cierre = $condiciones['cierre_efectivo'];
             $dentroFechas = (! $aulaTarea->disponible_desde || now()->gte($aulaTarea->disponible_desde))
-                && (! $cierre || now()->lte($cierre))
-                && (! $limite || now()->lte($limite) || $aulaTarea->permite_tardias || $excepcion?->fecha_limite_autorizada);
+                && (! $cierre || now()->lte($cierre));
             $tieneModalidadDigital = $aulaTarea->modalidades->contains(
                 fn ($modalidad) => $modalidad->modalidad !== 'presencial'
             );
@@ -106,6 +106,7 @@ class TareaCampusController extends Controller
             $matricula = null;
             $entregas = $aulaTarea->entregas;
             $puedeEntregar = false;
+            $condiciones = CondicionesIndividualesCampusService::tarea($aulaTarea, [], $aulaVirtual);
         }
 
         $this->cargarAula($aulaVirtual);
@@ -118,6 +119,9 @@ class TareaCampusController extends Controller
             'esDocente' => $esDocente,
             'puedeRevisar' => $esDocente && Gate::forUser($user)->allows('manage', $aulaVirtual),
             'puedeEntregar' => $puedeEntregar,
+            'condiciones' => $condiciones,
+            'panelExcepciones' => $esDocente
+                ? app(ConsultarExcepcionesCampusService::class)->panel($request, $aulaVirtual, $aulaTarea, Gate::forUser($user)->allows('manageSections', $aulaVirtual)) : null,
             'paginaAula' => 'asignaciones',
         ]);
     }

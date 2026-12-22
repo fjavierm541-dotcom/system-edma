@@ -35,7 +35,7 @@ class AsistenciaCampusController extends Controller
         return view('campus.aulas.asistencia.index', [
             'aula' => $aulaVirtual, 'sesiones' => $consulta->get(), 'asistencias' => $asistencias,
             'resumen' => $resumen, 'esDocente' => $esDocente,
-            'puedeGestionar' => $esDocente && Gate::forUser($user)->allows('manageSections', $aulaVirtual),
+            'puedeGestionar' => $esDocente && $aulaVirtual->estado === 'activa' && Gate::forUser($user)->allows('manageSections', $aulaVirtual),
             'paginaAula' => 'asistencia',
         ]);
     }
@@ -64,7 +64,7 @@ class AsistenciaCampusController extends Controller
 
         return view('campus.aulas.asistencia.show', [
             'aula' => $aulaVirtual, 'sesion' => $aulaSesion, 'esDocente' => $esDocente,
-            'puedeGestionar' => $esDocente && Gate::forUser($user)->allows('manageSections', $aulaVirtual),
+            'puedeGestionar' => $esDocente && $aulaVirtual->estado === 'activa' && Gate::forUser($user)->allows('manageSections', $aulaVirtual),
             'paginaAula' => 'asistencia',
         ]);
     }

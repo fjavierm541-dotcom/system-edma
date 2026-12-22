@@ -121,7 +121,7 @@
           ]
         }
       ],
-      "rules": "Estados: preparacion, activa, cerrada, archivada. Una por grupo, creada automáticamente tras cierre de matrícula si existe matrícula activa; gestión temprana por Administración. Transiciones por servicio/scheduler idempotente. Las fechas registran los hitos reales; acceso_estudiantes_hasta se fija al cierre según dias_acceso_post_cierre del período. No retroceder estados de forma ordinaria. No acceso estudiantil durante preparación ni archivo.",
+      "rules": "Estados: preparacion, activa, cerrada, archivada. Una por grupo, creada automáticamente al asignar un docente autorizado a un grupo válido, incluso sin matrículas, o después del cierre de matrícula si existe matrícula activa. Creación anticipada administrativa excepcional. La activación exige inicio del grupo, cierre de matrícula y matrícula activa. Transiciones por servicio/scheduler idempotente. Las fechas registran los hitos reales; acceso_estudiantes_hasta se fija al cierre según dias_acceso_post_cierre del período. No retroceder estados de forma ordinaria. No acceso estudiantil durante preparación ni archivo.",
       "model": "AulaVirtual"
     },
     {

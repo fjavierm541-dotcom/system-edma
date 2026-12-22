@@ -38,6 +38,21 @@ class Grupo extends Model
         'fecha_fin' => 'date',
     ];
 
+    public function scopeMatriculaHabilitadaCampus(Builder $query): Builder
+    {
+        return $query->where('estado', '!=', 'cancelado')
+            ->whereHas('periodoAcademico', fn ($periodo) => $periodo->whereDate('fecha_fin_matricula', '<', now()->toDateString()))
+            ->whereHas('matriculas', fn ($matricula) => $matricula->where('estado', 'activa'));
+    }
+
+    public function scopePreparacionDocenteCampus(Builder $query): Builder
+    {
+        return $query->whereIn('estado', ['planificado', 'activo'])
+            ->whereDate('fecha_fin', '>=', now()->toDateString())
+            ->whereHas('periodoAcademico')
+            ->whereHas('docentes', fn ($asignacion) => $asignacion->habilitadaParaCampus());
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Relaciones

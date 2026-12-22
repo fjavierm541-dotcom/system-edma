@@ -2,7 +2,7 @@
 Esta es la síntesis de decisiones del Campus aprobadas en las conversaciones de diseño y 07 - Registro de Decisiones. No pretende sustituir el registro completo de todo el sistema. Incorporar nuevas decisiones por fecha sin borrar las anteriores. Si una cuestión no está aprobada, señalarla como propuesta. Estado inicial: diseño aprobado; implementación pendiente.
 
 ## 16 de diciembre de 2026 — decisiones funcionales
-1. Aula por grupo; creación tras período de matrícula cuando existen matrículas activas, con creación anticipada administrativa para preparación; automática e idempotente. Activa al comenzar; cerrada al finalizar; consulta estudiantil temporal solo lectura y archivo posterior configurable por período (30 días iniciales).
+1. Aula por grupo; creación automática e idempotente desde la asignación docente autorizada, incluso sin matrícula, o tras el período de matrícula cuando existen matrículas activas. Creación anticipada administrativa excepcional. Activa al comenzar el grupo una vez cerrado el plazo de matrícula y con matrícula activa; cerrada al finalizar; consulta estudiantil temporal solo lectura y archivo posterior configurable por período (30 días iniciales). Ajuste aprobado el 21-12-2026.
 2. Organización libre por secciones, contenidos borrador/publicado, orden y copia selectiva de recursos autorizados a otras aulas, sin copiar evidencias ni estudiantes.
 3. Recursos documento, imágenes, texto, enlace, audio y video corto. Priorizar audio directo de idiomas, recomendar enlaces para videos. Límites de archivos configurables, privados. Anuncios con publicación programada, fijado y adjuntos; sin comentarios ni lectura confirmada.
 4. Tareas con modalidades múltiples, archivos/texto/enlace/presencial, fechas y cierre, entregas tardías configurables sin descuento automático, intentos y reenvíos, correcciones y versiones, prórrogas individuales. Prácticas sin puntos permitidas.
@@ -143,3 +143,28 @@ La enumeración exacta del diccionario da 17 columnas en aula_evaluaciones y 12 
 - Las etiquetas de asignaciones son estados visuales derivados en consulta; no agregan estados persistentes. Consideran publicación y fechas y, para estudiantes, el intento o la entrega de su matrícula: Pendiente, En curso, Entregada, En revisión, Calificada o Vencida.
 - Las portadas de aula se resuelven por segmento con recursos institucionales locales. Los segmentos sin imagen usan una alternativa gráfica institucional; no se almacenan rutas nuevas ni se depende de servicios externos.
 - El escenario P04 incorpora contenido de inglés identificado con `[PRUEBA 16]`, creado mediante los servicios ordinarios. Conserva sin consumir los intentos de las evaluaciones publicadas y no altera pagos, expedientes ni evaluaciones congeladas.
+
+## 21 de diciembre de 2026 — constructor visual 16.6
+
+- La edición conjunta de configuración y preguntas se limita a borradores sin congelar. La puntuación máxima deriva de la suma de sus preguntas y el orden se guarda en una transacción con revisión del borrador. Las modificaciones de definición crean versiones de banco, las duplicaciones crean preguntas independientes y las eliminaciones desvinculan únicamente preguntas del borrador. Los recursos multimedia quedan pendientes.
+
+## 21 de diciembre de 2026 — multimedia y respuestas por archivo 16.7
+
+- H05 se amplía a evaluaciones mediante los vínculos existentes de versión de pregunta, estímulo e intento. Los recursos de apoyo de preguntas se editan en borradores y se preservan por versión; la reproducción privada valida el contexto y el intento estudiantil vigente, incluida la navegación secuencial.
+- Se habilita `entrega_archivo` con revisión manual. La carga se integra en la transacción y revisión de respuesta existentes; los archivos de evidencia permanecen asociados al intento y la consulta docente requiere una entrega finalizada. El esquema y la consolidación de calificaciones permanecen vigentes.
+
+## 21 de diciembre de 2026 — excepciones individuales 16.8
+
+- Los beneficios vigentes de una matrícula se calculan de forma centralizada: intentos y minutos adicionales acumulables, fecha de apertura más temprana y fecha límite/cierre más favorables dentro del aula. Un cierre especial permite una entrega tardía hasta ese límite y la fecha límite aplicada se conserva en cada versión enviada.
+- El docente autorizado administra las excepciones desde el detalle de la actividad. La sustitución conserva el registro anterior revocado y una autorización nueva; la retirada registra actor, fecha y motivo. La revocación no cambia intentos iniciados ni envíos históricos. Los estudiantes consultan solo la configuración individual propia.
+- La reposición individual mediante un intento adicional utiliza la evaluación existente si las respuestas correctas permanecen protegidas. La publicación de una evaluación diferente con destinatarios individuales queda pendiente de definición estructural.
+
+## 21 de diciembre de 2026 — reutilización de contenidos entre aulas
+
+- El docente vigente puede importar a un aula en preparación o activa desde aulas de origen autorizadas, incluidas las archivadas conforme a H04. Se admiten selección completa, por sección, categoría, contenido y bloque. Las dependencias se copian automáticamente; Información general se reutiliza y los títulos de otras secciones o bloques en conflicto reciben un sufijo.
+- Las copias tienen identidad propia y el contenido queda en borrador. Las fechas se desplazan según la diferencia entre fechas de inicio de los grupos y quedan disponibles para revisión. Las evaluaciones nacen sin congelación, resultados liberados ni intentos. Los archivos docentes se validan y copian al almacenamiento privado del destino con nuevas rutas e identificadores, manteniendo H05.
+- La confirmación es de uso único durante su vigencia. La importación transaccional conserva el origen y el contenido existente; ningún historial, matrícula, calificación, entrega, asistencia, conversación ni excepción individual se importa.
+
+## 21 de diciembre de 2026 — propuesta 16.11 pendiente de aprobación estructural
+
+- Se solicita personalización de la apariencia del aula mediante portada institucional, color o imagen privada. La revisión de la estructura confirma que requiere campos específicos en `aulas_virtuales` y un vínculo con `aula_archivos`. La propuesta [Personalización visual de aulas](campus/PROPUESTA-16.11-PERSONALIZACION-AULAS.md) queda pendiente de aprobación en Diseño de Base de Datos. Se mantiene vigente el esquema y la apariencia aprobados.

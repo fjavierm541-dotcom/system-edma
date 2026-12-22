@@ -4,21 +4,21 @@
 
 ## Creación automática
 
-`CrearAulaVirtualService` crea una única aula por grupo dentro de una transacción. Bloquea primero el grupo, comprueba la restricción `uq_c01_01`, exige cierre de matrícula configurado y ya transcurrido, al menos una matrícula activa y grupo no cancelado. La creación incluye la sección publicada **Información general**. Las llamadas repetidas devuelven la misma aula y completan la sección inicial si falta.
+`CrearAulaVirtualService` crea una única aula por grupo dentro de una transacción. Bloquea primero el grupo y conserva la restricción `uq_c01_01`. Desde el ajuste aprobado el 21-12-2026, acepta una asignación docente activa, con docente, empleado, usuario y rol habilitados, en grupo válido, incluso antes de finalizar matrícula y sin estudiantes. Se conserva la creación por cierre de matrícula con matrícula activa. La creación incluye la sección publicada **Información general**. Las llamadas repetidas devuelven la misma aula y completan la sección inicial si falta.
 
 `SincronizarAulasVirtualesService` descubre grupos elegibles anteriores y nuevos. Se ejecuta:
 
 - diariamente a las 00:15 mediante `campus:sincronizar-aulas`;
 - al consultar Mis aulas, limitado a los grupos vigentes del usuario autenticado.
 
-No se crean aulas cuando `fecha_fin_matricula` es `NULL`, mientras la matrícula continúa abierta, para grupos cancelados o sin matrícula activa. La creación anticipada queda disponible únicamente como parámetro explícito del servicio para una futura operación administrativa autorizada; no existe un control de interfaz para ella en esta etapa.
+El alta, actualización y reactivación de asignaciones docentes invocan el servicio en la misma transacción; el sincronizador recupera grupos preexistentes. La falta de cierre configurado o de matrícula activa impide activar el aula, pero permite su preparación por docentes autorizados. Los grupos cancelados quedan excluidos de la creación. La creación anticipada administrativa sigue disponible como parámetro explícito excepcional.
 
 ## Ciclo de vida
 
 `GestionarCicloVidaAulaService` aplica transiciones monotónicas:
 
-1. `preparacion`: antes de `grupos.fecha_inicio`.
-2. `activa`: desde el inicio hasta el último día de clases, ambos inclusivos.
+1. `preparacion`: hasta que se cumplan inicio del grupo, cierre de matrícula y matrícula activa. Docentes vigentes pueden preparar y publicar contenido; estudiantes carecen de acceso y no se registran calificaciones ni asistencia durante esta etapa.
+2. `activa`: desde el inicio del grupo, una vez concluido el plazo de matrícula y con al menos una matrícula activa, hasta el último día de clases inclusive.
 3. `cerrada`: después del último día, durante `periodos_academicos.dias_acceso_post_cierre`.
 4. `archivada`: después de terminar la ventana de consulta estudiantil.
 
@@ -71,6 +71,8 @@ No se creó grupo, matrícula ni aula, porque hacerlo alteraría su expediente s
 
 `tests/Feature/CampusAulasInfraestructuraTest.php` usa exclusivamente `system_edma_testing`, la cuenta `edma_testing`, FK activas, transacciones reversibles y datos ficticios. Verifica creación/idempotencia, grupos existentes, estados, autorización, cambio de grupo, retiro, reasignación, H04, URLs directas, filtros y estado vacío.
 
+**Validación del ajuste del 21-12-2026:** 13 pruebas focalizadas, 614 aserciones satisfactorias. Incluyen asignación y reasignación desde las rutas del Portal, preparación sin matrículas, publicación de secciones, materiales, anuncios, tareas y evaluaciones, bloqueo de acceso y entrega/ intento estudiantil anticipado, activación posterior y regresiones de los estados históricos, calificaciones, asistencia, foros y archivos privados.
+
 ## Inicio del Campus Docente
 
 El punto 03 incorpora una pantalla principal exclusiva para usuarios con rol Docente. La ruta compartida `campus.inicio` conserva la vista provisional del estudiante y selecciona el dashboard docente solo cuando el actor autenticado posee ese rol activo.
@@ -122,3 +124,13 @@ El 20-12-2026 se preparó en `system_edma` el escenario transaccional identifica
 Los pagos se registraron mediante `RegistrarPagoEstudianteService`, se aprobaron con `AprobarPagoService` y las matrículas se generaron con `CrearMatriculaService`. Sus comprobantes PNG indican de forma visible **COMPROBANTE FICTICIO DE PRUEBA — NO VÁLIDO — NO BANCARIO** y sus referencias comienzan con `PRUEBA-NO-VALIDA-P04`. La secuencia temporal se ejecutó con reloj controlado: pagos/matrículas el 18-12, cierre el 19-12 y activación el 20-12. La sincronización automática creó ambas aulas.
 
 Los pagos históricos 1 y 2 de Shelsy conservaron período, matrícula, estado y fecha de actualización. Su usuario y contraseña tampoco fueron modificados. Las cuatro cuentas nuevas requieren cambio de contraseña temporal en el primer acceso; las contraseñas no se almacenan en esta documentación.
+
+## Importación de contenidos — 21-12-2026
+
+Desde Contenidos, el docente autorizado puede buscar un aula de origen, previsualizar sus secciones y bloques, elegir contenidos individuales, categorías o la importación completa y confirmar en un modal. Las rutas nombradas `campus.aulas.contenidos.importar` (GET) y `campus.aulas.contenidos.importar.store` (POST) aplican `AulaVirtualPolicy` al destino y autorización docente de consulta al origen, incluida la consulta histórica H04.
+
+`ImportarContenidoAulaService` bloquea ambas aulas en orden de ID, copia únicamente las relaciones pedagógicas seleccionadas, incluye secciones y bloques dependientes, evita duplicar Información general y agrega sufijos a otros títulos en conflicto. Todo contenido importado queda en borrador y las fechas se trasladan según el inicio de ambos grupos. Los archivos se validan con el servicio privado existente y se copian a rutas nuevas del destino; si falla una operación, se revierten registros y se retiran exclusivamente los archivos nuevos de esa importación. Una confirmación cifrada de dos horas y una reserva de caché de un día evitan repetir la misma solicitud. Se conserva la configuración de caché compartida por los procesos del entorno.
+
+Se copian preguntas y opciones como nuevas identidades y versiones, estímulos, modalidades de tareas, actividades, bloques y estructura de foros. El constructor habitual permite editar las preguntas importadas con sus archivos. Las preguntas heredadas con estímulos compartidos, archivos en opciones o enlaces externos conservan sus vínculos; permiten revisar y editar la configuración de la evaluación, mientras la edición detallada de esos recursos especiales continúa pendiente. Los archivos de opciones se autorizan por pregunta, evaluación, aula y, para estudiantes, intento vigente y opción de su instantánea.
+
+Validación en `system_edma_testing`: 6 pruebas focalizadas, 447 aserciones satisfactorias. Incluyen importación parcial, por categoría y completa, archivos y multimedia, edición posterior, origen archivado, aislamiento, repetición de confirmación, reversión por archivo alterado, exclusión del historial y regresiones de evaluación. No se modificó el esquema.

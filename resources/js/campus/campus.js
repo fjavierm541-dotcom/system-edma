@@ -118,11 +118,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (form.dataset.saving === 'true') return false;
         form.dataset.saving = 'true';
         setSaveStatus(form, 'saving', 'Guardando…');
+        const file = form.querySelector('[data-answer-file]');
+        const body = new FormData(form);
+        if (file) file.disabled = true;
 
         try {
             const response = await fetch(form.action, {
                 method: 'POST',
-                body: new FormData(form),
+                body,
                 headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                 credentials: 'same-origin',
             });
@@ -134,6 +137,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const revision = form.querySelector('[data-answer-revision]');
             if (revision) revision.value = payload.revision_respuesta;
+            if (file && Array.isArray(payload.archivos)) {
+                file.value = '';
+                const list = form.querySelector('[data-answer-files]');
+                list.replaceChildren();
+                for (const archivo of payload.archivos) {
+                    const link = document.createElement('a');
+                    link.className = 'd-block text-break';
+                    link.href = archivo.url;
+                    link.textContent = archivo.nombre;
+                    list.append(link);
+                }
+            }
             form.dataset.dirty = 'false';
 
             const question = form.closest('[data-exam-question]');
@@ -152,6 +167,7 @@ document.addEventListener('DOMContentLoaded', () => {
             setSaveStatus(form, 'error', error.message || 'Error al guardar');
             return false;
         } finally {
+            if (file) file.disabled = false;
             form.dataset.saving = 'false';
         }
     };
@@ -261,60 +277,4 @@ document.addEventListener('DOMContentLoaded', () => {
     showQuestion(0);
     drawTimer();
     window.setInterval(drawTimer, 1000);
-});
-
-document.addEventListener('DOMContentLoaded', () => {
-    const form = document.querySelector('[data-evaluation-question-form]');
-    if (!form) return;
-
-    const type = form.querySelector('[data-question-type]');
-    const mode = form.querySelector('[data-grading-mode]');
-    const options = form.querySelector('[data-question-options]');
-    const shortAnswers = form.querySelector('[data-short-answers]');
-    const caseSensitive = form.querySelector('[data-case-sensitive]');
-    const rows = [...form.querySelectorAll('[data-option-row]')];
-
-    const refresh = () => {
-        const objective = ['seleccion_unica', 'seleccion_multiple', 'verdadero_falso'].includes(type.value);
-        const short = type.value === 'respuesta_corta';
-        options.hidden = !objective;
-        shortAnswers.hidden = !short;
-        caseSensitive.hidden = !short;
-        mode.value = type.value === 'respuesta_abierta' ? 'manual' : 'automatica';
-        mode.disabled = objective || type.value === 'respuesta_abierta';
-
-        rows.forEach((row, index) => {
-            const hidden = !objective || (type.value === 'verdadero_falso' && index > 1);
-            row.hidden = hidden;
-            row.querySelectorAll('input').forEach((input) => { input.disabled = hidden; });
-        });
-        if (type.value === 'verdadero_falso') {
-            rows[0].querySelector('input[type="text"]').value ||= 'Verdadero';
-            rows[1].querySelector('input[type="text"]').value ||= 'Falso';
-        }
-    };
-
-    type.addEventListener('change', refresh);
-    rows.forEach((row) => row.querySelector('input[type="checkbox"]')?.addEventListener('change', (event) => {
-        if (event.target.checked && ['seleccion_unica', 'verdadero_falso'].includes(type.value)) {
-            rows.forEach((other) => {
-                const checkbox = other.querySelector('input[type="checkbox"]');
-                if (checkbox !== event.target) checkbox.checked = false;
-            });
-        }
-    }));
-    form.addEventListener('submit', () => {
-        mode.disabled = false;
-        const box = document.getElementById('respuestasInputs');
-        box.innerHTML = '';
-        const accepted = type.value === 'respuesta_corta' ? document.getElementById('respuestasTexto').value : '';
-        accepted.split(/\r?\n/).map((value) => value.trim()).filter(Boolean).forEach((value) => {
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = 'respuestas_aceptadas[]';
-            input.value = value;
-            box.appendChild(input);
-        });
-    });
-    refresh();
 });

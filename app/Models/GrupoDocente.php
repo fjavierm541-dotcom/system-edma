@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +28,17 @@ class GrupoDocente extends Model
         'fecha_fin' => 'date',
         'activo' => 'boolean',
     ];
+
+    public function scopeHabilitadaParaCampus(Builder $query): Builder
+    {
+        return $query->where('activo', true)
+            ->whereHas('docente', fn ($docente) => $docente->where('estado', 'activo'))
+            ->whereHas('docente.empleado', fn ($empleado) => $empleado->where('estado', 'activo'))
+            ->whereHas('docente.empleado.persona.usuario', function ($usuario): void {
+                $usuario->where('activo', true)
+                    ->whereHas('roles', fn ($rol) => $rol->where('nombre', 'Docente')->where('roles.activo', true));
+            });
+    }
 
     public function grupo(): BelongsTo
     {

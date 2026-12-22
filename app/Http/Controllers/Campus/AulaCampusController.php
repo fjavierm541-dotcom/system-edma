@@ -40,12 +40,15 @@ class AulaCampusController extends Controller
     public function show(
         Request $request,
         AulaVirtual $aulaVirtual,
-        GestionarCicloVidaAulaService $cicloVida
+        GestionarCicloVidaAulaService $cicloVida,
+        AutorizarAulaVirtualService $autorizacion
     ): View {
         $user = $request->user('campus');
         abort_unless($user, 403);
 
-        Gate::forUser($user)->authorize('view', $aulaVirtual);
+        if ($aulaVirtual->estado !== 'preparacion' || ! $autorizacion->tieneMatriculaAutorizada($user, $aulaVirtual)) {
+            Gate::forUser($user)->authorize('view', $aulaVirtual);
+        }
 
         if ($aulaVirtual->grupo()->exists()) {
             $aulaVirtual = $cicloVida->ejecutar($aulaVirtual);
@@ -71,7 +74,9 @@ class AulaCampusController extends Controller
         $user = $request->user('campus');
         abort_unless($user, 403);
 
-        Gate::forUser($user)->authorize('view', $aulaVirtual);
+        if ($aulaVirtual->estado !== 'preparacion' || ! $autorizacion->tieneMatriculaAutorizada($user, $aulaVirtual)) {
+            Gate::forUser($user)->authorize('view', $aulaVirtual);
+        }
 
         if ($aulaVirtual->grupo()->exists()) {
             $aulaVirtual = $cicloVida->ejecutar($aulaVirtual);

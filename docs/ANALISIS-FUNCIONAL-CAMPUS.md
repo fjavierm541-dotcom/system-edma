@@ -4,7 +4,7 @@
 
 ## Flujos relacionados ya decididos
 - Solicitud pública y matrícula son procesos distintos. Aprobar solicitud y pago inicial crea/reutiliza persona, estudiante, usuario y habilita matrícula. No elegir grupo en solicitud ni crear matrícula automáticamente.
-- Pago aprobado para período precede a matrícula. El estudiante se matricula desde Portal cuando está habilitado. No crear aulas por cada cambio de grupo o matrícula.
+- Pago aprobado para período precede a matrícula. El estudiante se matricula desde Portal cuando está habilitado. Una única aula por grupo, creada desde la asignación docente autorizada, incluso antes de matrícula. El docente prepara contenido mientras el acceso estudiantil espera el inicio del grupo, cierre de matrícula y una matrícula activa (decisión del 21-12-2026).
 - Acceso con código institucional (username), no DNI ni email; email opcional; contraseña con hash y cambio obligatorio de temporal mediante debe_cambiar_password; usar permisos existentes. No cambiar estos módulos desde Campus.
 - El nivel inicial de un programa se determina por primer nivel activo según orden, no por literal A0 para todos los programas. Examen de nivelación es término visible, tabla existente examenes_ubicacion independiente del motor del Campus.
 - Matrícula cambia grupo solo según reglas e historial vigente. Nunca trasladar evidencias de aula de origen.

@@ -42,4 +42,22 @@ Todas permanecen bajo guard `campus`, cambio de contraseña completado, rol Doce
 
 Las pruebas focalizadas se ejecutan en `system_edma_testing`, con verificación de `SELECT DATABASE()`, `CURRENT_USER()`, FK activas, denegación sobre `system_edma` y transacciones revertidas. En `system_edma` se prepararon datos persistentes e idempotentes: evaluaciones `[P09]`, sesiones `[P10]` y foros `[P11]` en las aulas 1 y 2. El aula 1 incorpora la evaluación 3, `[PRUEBA UX E] English Quiz - Everyday Communication`, con tres preguntas objetivas, 15 minutos, dos intentos y sin intentos históricos al crearla.
 
-Pendientes seguros: modalidad de pregunta con archivo y estímulos privados, excepciones desde interfaz, edición versionada de preguntas publicadas y sesiones derivadas automáticamente del horario.
+Pendientes seguros: editor de estímulos compartidos y opciones multimedia, edición versionada de preguntas publicadas y sesiones derivadas automáticamente del horario.
+
+## Corrección de renderizado del 21 de diciembre de 2026
+
+Se corrigieron dos cierres `@endif` que Blade no compilaba al estar unidos directamente a texto en el listado de asistencia y el detalle del foro. La regresión cubre solicitudes HTTP completas para listados, detalles, registro de asistencia, temas, respuestas y participación desde Docente y Estudiante, conservando las políticas y el aislamiento por aula.
+
+## Constructor visual de evaluaciones (16.6)
+
+La ruta `campus.aulas.evaluaciones.crear` abre una pantalla docente para editar configuración y preguntas. La edición de borradores usa tarjetas de selección única, múltiple, verdadero/falso, respuesta corta (automática o manual) y respuesta larga (manual). El total de puntos se calcula en servidor a partir de las preguntas; los controles permiten duplicar, eliminar y cambiar el orden antes de guardar. El guardado conjunto utiliza una transacción y una revisión del borrador. Se conservan las versiones de banco existentes y se crea una nueva versión cuando cambia la definición. Al eliminar una pregunta se retira únicamente su vínculo con el borrador. La publicación confirma el congelamiento y comprueba la revisión guardada. Los exámenes congelados y los intentos conservan sus flujos existentes.
+
+## Multimedia y respuestas por archivo (16.7)
+
+El constructor permite adjuntar, previsualizar, sustituir y retirar imágenes, audios, videos y documentos de apoyo por pregunta. Cada modificación del conjunto de adjuntos crea una versión nueva y mantiene los archivos de versiones anteriores. Las cargas pasan por el servicio privado existente, con validación de extensión, MIME y tamaño. La reproducción usa respuestas binarias con soporte de rangos HTTP y caché privada sin almacenamiento. Las rutas de apoyo exigen el vínculo exacto con la versión o estímulo y, para estudiantes, un intento propio activo dentro de su plazo y posición secuencial cuando corresponda. Los estímulos compartidos ya vinculados se pueden consultar en el intento; su editor específico queda pendiente.
+
+La modalidad `entrega_archivo` permite adjuntar documentos, imágenes, videos y grabaciones de audio como respuesta. La evidencia se guarda mediante la revisión optimista de la respuesta dentro de la transacción, permanece vinculada al intento y requiere revisión manual. El docente autorizado consulta la evidencia luego de la entrega. La matrícula histórica se conserva en la consulta docente. No se publican rutas del disco ni hashes de archivos.
+
+## 16.8 — Excepciones individuales de evaluaciones
+
+El docente puede crear, consultar, sustituir y retirar autorizaciones por matrícula desde el borrador guardado o el detalle de la evaluación. Los minutos e intentos vigentes se suman y la disponibilidad toma las fechas más favorables dentro de los límites del aula. La autorización requiere un beneficio concreto y motivo. Los cambios conservan la auditoría por revocación y nueva autorización; se aplican a nuevos intentos y nunca recalculan `vence_at` de intentos iniciados. Si un intento vence y el nuevo inicio se rechaza, su finalización por tiempo permanece confirmada. Asignaciones y Calendario muestran las fechas efectivas de la matrícula. La reposición sobre la misma evaluación usa intentos adicionales y fechas especiales mientras las claves permanezcan protegidas. Una evaluación distinta publicada exclusivamente para una matrícula requiere un mecanismo de destinatarios que el esquema actual no contempla.

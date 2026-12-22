@@ -93,7 +93,7 @@ class CalificacionCampusController extends Controller
             'calificaciones' => $calificaciones,
             'esDocente' => $esDocente,
             'puedeGestionar' => Gate::forUser($user)->allows('manageSections', $aulaVirtual),
-            'puedeCalificar' => Gate::forUser($user)->allows('manage', $aulaVirtual),
+            'puedeCalificar' => in_array($aulaVirtual->estado, ['activa', 'cerrada'], true) && Gate::forUser($user)->allows('manage', $aulaVirtual),
             'secciones' => $esDocente ? $aulaVirtual->secciones()->orderBy('orden')->get() : collect(),
             'paginaAula' => 'calificaciones',
         ]);

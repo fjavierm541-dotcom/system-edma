@@ -1371,6 +1371,9 @@ Route::prefix('campus-edma')
                 Route::get('/aulas/{aulaVirtual}/contenidos', [AulaCampusController::class, 'contenidos'])
                     ->name('aulas.contenidos');
 
+                Route::get('/aulas/{aulaVirtual}/contenidos/importar', [\App\Http\Controllers\Campus\ImportarContenidoCampusController::class, 'index'])->name('aulas.contenidos.importar');
+                Route::post('/aulas/{aulaVirtual}/contenidos/importar', [\App\Http\Controllers\Campus\ImportarContenidoCampusController::class, 'store'])->name('aulas.contenidos.importar.store');
+
                 Route::post('/aulas/{aulaVirtual}/secciones', [AulaSeccionCampusController::class, 'store'])
                     ->name('aulas.secciones.store');
 
@@ -1425,6 +1428,10 @@ Route::prefix('campus-edma')
                     ->name('aulas.tareas.store');
                 Route::get('/aulas/{aulaVirtual}/tareas/{aulaTarea}', [TareaCampusController::class, 'show'])
                     ->name('aulas.tareas.show');
+                Route::post('/aulas/{aulaVirtual}/tareas/{aulaTarea}/excepciones', [\App\Http\Controllers\Campus\ExcepcionCampusController::class, 'guardarTarea'])
+                    ->name('aulas.tareas.excepciones.guardar');
+                Route::patch('/aulas/{aulaVirtual}/tareas/{aulaTarea}/excepciones/{excepcion}/revocar', [\App\Http\Controllers\Campus\ExcepcionCampusController::class, 'revocarTarea'])
+                    ->whereNumber('excepcion')->name('aulas.tareas.excepciones.revocar');
                 Route::put('/aulas/{aulaVirtual}/secciones/{aulaSeccion}/tareas/{aulaTarea}', [TareaCampusController::class, 'update'])
                     ->name('aulas.tareas.update');
                 Route::patch('/aulas/{aulaVirtual}/tareas/{aulaTarea}/estado', [TareaCampusController::class, 'estado'])
@@ -1440,10 +1447,16 @@ Route::prefix('campus-edma')
 
                 Route::get('/aulas/{aulaVirtual}/evaluaciones', [EvaluacionCampusController::class, 'index'])
                     ->name('aulas.evaluaciones');
+                Route::get('/aulas/{aulaVirtual}/evaluaciones/nueva', [EvaluacionCampusController::class, 'crear'])
+                    ->name('aulas.evaluaciones.crear');
                 Route::post('/aulas/{aulaVirtual}/secciones/{aulaSeccion}/evaluaciones', [EvaluacionCampusController::class, 'store'])
                     ->name('aulas.evaluaciones.store');
                 Route::get('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}', [EvaluacionCampusController::class, 'show'])
                     ->name('aulas.evaluaciones.show');
+                Route::post('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}/excepciones', [\App\Http\Controllers\Campus\ExcepcionCampusController::class, 'guardarEvaluacion'])
+                    ->name('aulas.evaluaciones.excepciones.guardar');
+                Route::patch('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}/excepciones/{excepcion}/revocar', [\App\Http\Controllers\Campus\ExcepcionCampusController::class, 'revocarEvaluacion'])
+                    ->whereNumber('excepcion')->name('aulas.evaluaciones.excepciones.revocar');
                 Route::put('/aulas/{aulaVirtual}/secciones/{aulaSeccion}/evaluaciones/{aulaEvaluacion}', [EvaluacionCampusController::class, 'update'])
                     ->name('aulas.evaluaciones.update');
                 Route::post('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}/preguntas', [EvaluacionCampusController::class, 'agregarPregunta'])
@@ -1458,6 +1471,10 @@ Route::prefix('campus-edma')
                     ->name('aulas.evaluaciones.intento');
                 Route::put('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}/intentos/{aulaIntento}/preguntas/{aulaPreguntaIntento}', [EvaluacionCampusController::class, 'guardarRespuesta'])
                     ->name('aulas.evaluaciones.respuestas.guardar');
+                Route::get('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}/preguntas/{aulaPregunta}/apoyo/{tipo}/{vinculo}', [\App\Http\Controllers\Campus\ArchivoEvaluacionCampusController::class, 'apoyo'])
+                    ->whereIn('tipo', ['pregunta', 'estimulo', 'opcion'])->whereNumber('vinculo')->name('aulas.evaluaciones.apoyo');
+                Route::get('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}/intentos/{aulaIntento}/evidencias/{aulaArchivoIntento}', [\App\Http\Controllers\Campus\ArchivoEvaluacionCampusController::class, 'evidencia'])
+                    ->name('aulas.evaluaciones.evidencia');
                 Route::post('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}/intentos/{aulaIntento}/finalizar', [EvaluacionCampusController::class, 'finalizar'])
                     ->name('aulas.evaluaciones.finalizar');
                 Route::put('/aulas/{aulaVirtual}/evaluaciones/{aulaEvaluacion}/respuestas/{aulaPreguntaIntento}/calificar', [EvaluacionCampusController::class, 'calificar'])

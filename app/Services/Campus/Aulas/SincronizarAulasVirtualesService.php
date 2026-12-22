@@ -23,13 +23,7 @@ class SincronizarAulasVirtualesService
         $actualizadas = 0;
 
         $consulta = Grupo::query()
-            ->where('estado', '!=', 'cancelado')
-            ->whereHas('periodoAcademico', function ($query): void {
-                $query
-                    ->whereNotNull('fecha_fin_matricula')
-                    ->whereDate('fecha_fin_matricula', '<', now()->toDateString());
-            })
-            ->whereHas('matriculas', fn ($query) => $query->where('estado', 'activa'));
+            ->where(fn ($query) => $query->preparacionDocenteCampus()->orWhere(fn ($query) => $query->matriculaHabilitadaCampus()));
 
         if ($grupoIds !== null) {
             $consulta->whereKey($grupoIds);
@@ -44,7 +38,7 @@ class SincronizarAulasVirtualesService
             }
         });
 
-        $aulas = AulaVirtual::query();
+        $aulas = AulaVirtual::query()->whereHas('grupo');
 
         if ($grupoIds !== null) {
             $aulas->whereIn('grupo_id', $grupoIds);

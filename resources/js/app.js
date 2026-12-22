@@ -15,6 +15,7 @@ import './portal/portal';
 
 /* EDMA Campus */
 import './campus/campus';
+import './campus/evaluation-builder';
 
 /* EDMA Website */
 import './website/programs-home';

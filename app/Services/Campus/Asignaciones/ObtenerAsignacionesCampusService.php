@@ -8,6 +8,7 @@ use App\Models\Matricula;
 use App\Models\User;
 use App\Services\Campus\Aulas\ObtenerAulasAutorizadasCampusService;
 use App\Services\Campus\Aulas\ResolverActorCampusService;
+use App\Services\Campus\Excepciones\CondicionesIndividualesCampusService;
 use Illuminate\Support\Collection;
 
 class ObtenerAsignacionesCampusService
@@ -48,17 +49,22 @@ class ObtenerAsignacionesCampusService
                     ->whereHas('actividad.contenido', fn ($contenido) => $contenido->where('estado', 'publicado'))
                     ->whereHas('actividad.contenido.seccion', fn ($seccion) => $seccion->where('estado', 'publicada')))
                 ->when(filled($buscar), fn ($query) => $query->whereHas('actividad.contenido', fn ($contenido) => $contenido->where('titulo', 'like', '%'.trim($buscar).'%')))
-                ->with(['actividad.contenido.seccion', 'entregas' => fn ($query) => $query->whereIn('matricula_id', $matriculaIds), 'entregas.versiones'])
+                ->with(['actividad.contenido.seccion', 'entregas' => fn ($query) => $query->whereIn('matricula_id', $matriculaIds), 'entregas.versiones', 'entregas.excepciones'])
                 ->get()
                 ->each(function (AulaTarea $tarea) use ($asignaciones, $mapa, $matriculas, $esDocente): void {
                     $contenido = $tarea->actividad->contenido;
                     $aulaId = (int) $contenido->seccion->aula_virtual_id;
                     $matricula = $matriculas->get($mapa->get($aulaId)?->grupo_id);
+                    $aula = $mapa->get($aulaId);
+                    $entrega = $tarea->entregas->firstWhere('matricula_id', $matricula?->id);
+                    $condiciones = CondicionesIndividualesCampusService::tarea($tarea, $entrega?->excepciones ?? [], $aula);
+                    $fecha = $esDocente ? ($tarea->fecha_limite ?? $tarea->disponible_desde) : CondicionesIndividualesCampusService::fechaTarea($tarea, $condiciones, $aula);
                     $asignaciones->push([
                         'tipo' => 'tarea', 'tipo_etiqueta' => 'Tarea', 'titulo' => $contenido->titulo,
-                        'descripcion' => $contenido->descripcion, 'fecha' => $tarea->fecha_limite ?? $tarea->disponible_desde,
+                        'descripcion' => $contenido->descripcion, 'fecha' => $fecha,
+                        'individual' => $condiciones['individual'], 'fechas_adicionales' => CondicionesIndividualesCampusService::fechasAdicionales($tarea, $condiciones, $fecha),
                         'estado' => $contenido->estado, 'aula_id' => $aulaId,
-                        'estado_visual' => $this->estadoTarea($tarea, $matricula?->id, $esDocente),
+                        'estado_visual' => $this->estadoTarea($tarea, $matricula?->id, $esDocente, $condiciones),
                         'aula' => $mapa->get($aulaId)?->grupoHistorico?->nombre ?? "Aula {$aulaId}",
                         'url' => route('campus.aulas.tareas.show', [$aulaId, $tarea]),
                     ]);
@@ -72,17 +78,20 @@ class ObtenerAsignacionesCampusService
                     ->whereHas('actividad.contenido', fn ($contenido) => $contenido->where('estado', 'publicado'))
                     ->whereHas('actividad.contenido.seccion', fn ($seccion) => $seccion->where('estado', 'publicada')))
                 ->when(filled($buscar), fn ($query) => $query->whereHas('actividad.contenido', fn ($contenido) => $contenido->where('titulo', 'like', '%'.trim($buscar).'%')))
-                ->with(['actividad.contenido.seccion', 'intentos' => fn ($query) => $query->whereIn('matricula_id', $matriculaIds), 'intentos.preguntas'])
+                ->with(['actividad.contenido.seccion', 'intentos' => fn ($query) => $query->whereIn('matricula_id', $matriculaIds), 'intentos.preguntas', 'excepciones' => fn ($query) => $query->whereIn('matricula_id', $matriculaIds)->whereNull('revocado_at')])
                 ->get()
                 ->each(function (AulaEvaluacion $evaluacion) use ($asignaciones, $mapa, $matriculas, $esDocente): void {
                     $contenido = $evaluacion->actividad->contenido;
                     $aulaId = (int) $contenido->seccion->aula_virtual_id;
                     $matricula = $matriculas->get($mapa->get($aulaId)?->grupo_id);
+                    $condiciones = CondicionesIndividualesCampusService::evaluacion($evaluacion, $evaluacion->excepciones->where('matricula_id', $matricula?->id), $mapa->get($aulaId));
+                    $fecha = $esDocente ? ($evaluacion->cierre_at ?? $evaluacion->disponible_desde) : ($condiciones['cierre'] ?? $condiciones['desde']);
                     $asignaciones->push([
                         'tipo' => 'evaluacion', 'tipo_etiqueta' => 'Evaluación', 'titulo' => $contenido->titulo,
-                        'descripcion' => $contenido->descripcion, 'fecha' => $evaluacion->cierre_at ?? $evaluacion->disponible_desde,
+                        'descripcion' => $contenido->descripcion, 'fecha' => $fecha,
+                        'individual' => $condiciones['individual'], 'fechas_adicionales' => CondicionesIndividualesCampusService::fechasAdicionales($evaluacion, $condiciones, $fecha),
                         'estado' => $contenido->estado, 'aula_id' => $aulaId,
-                        'estado_visual' => $this->estadoEvaluacion($evaluacion, $matricula?->id, $esDocente),
+                        'estado_visual' => $this->estadoEvaluacion($evaluacion, $matricula?->id, $esDocente, $condiciones),
                         'aula' => $mapa->get($aulaId)?->grupoHistorico?->nombre ?? "Aula {$aulaId}",
                         'url' => route('campus.aulas.evaluaciones.show', [$aulaId, $evaluacion]),
                     ]);
@@ -99,10 +108,11 @@ class ObtenerAsignacionesCampusService
     }
 
     /** @return array{clave: string, etiqueta: string, icono: string} */
-    private function estadoTarea(AulaTarea $tarea, ?int $matriculaId, bool $esDocente): array
+    private function estadoTarea(AulaTarea $tarea, ?int $matriculaId, bool $esDocente, array $condiciones): array
     {
         if (! $esDocente && $matriculaId) {
-            $version = $tarea->entregas->firstWhere('matricula_id', $matriculaId)?->versiones
+            $entrega = $tarea->entregas->firstWhere('matricula_id', $matriculaId);
+            $version = $entrega?->versiones
                 ->where('estado', 'enviada')->sortByDesc('numero_intento')->first();
             if ($version?->calificada_at) {
                 return $this->estado('calificada');
@@ -115,14 +125,16 @@ class ObtenerAsignacionesCampusService
         return $this->estadoPorDisponibilidad(
             $tarea->actividad->contenido->estado,
             $tarea->disponible_desde,
-            $tarea->cierre_entregas ?? (! $tarea->permite_tardias ? $tarea->fecha_limite : null),
+            $condiciones['cierre_efectivo'],
             $esDocente
         );
     }
 
     /** @return array{clave: string, etiqueta: string, icono: string} */
-    private function estadoEvaluacion(AulaEvaluacion $evaluacion, ?int $matriculaId, bool $esDocente): array
+    private function estadoEvaluacion(AulaEvaluacion $evaluacion, ?int $matriculaId, bool $esDocente, array $condiciones): array
     {
+        $inicio = $condiciones['desde'];
+        $cierre = $condiciones['cierre_efectivo'];
         if (! $esDocente && $matriculaId) {
             $intento = $evaluacion->intentos->where('matricula_id', $matriculaId)->sortByDesc('numero_intento')->first();
             if ($intento?->estado === 'en_curso') {
@@ -134,7 +146,7 @@ class ObtenerAsignacionesCampusService
                 $publicable = $revisada && match ($evaluacion->modo_resultados) {
                     'inmediato' => true,
                     'manual' => $evaluacion->resultados_liberados_at !== null,
-                    default => $evaluacion->cierre_at?->isPast() ?? false,
+                    default => $cierre?->isPast() ?? false,
                 };
 
                 return $this->estado($publicable ? 'calificada' : ($revisada ? 'entregada' : 'en_revision'));
@@ -143,8 +155,8 @@ class ObtenerAsignacionesCampusService
 
         return $this->estadoPorDisponibilidad(
             $evaluacion->actividad->contenido->estado,
-            $evaluacion->disponible_desde,
-            $evaluacion->cierre_at,
+            $inicio,
+            $cierre,
             $esDocente
         );
     }

@@ -19,13 +19,14 @@ class AutorizarAulaVirtualService
             return true;
         }
 
-        $estudiante = $this->resolver->estudiante($user);
+        return $this->estadoVisibleParaEstudiante($aula)
+            && $this->tieneMatriculaAutorizada($user, $aula);
+    }
 
-        if (
-            ! $estudiante
-            || ! $aula->grupo()->exists()
-            || ! $this->estadoVisibleParaEstudiante($aula)
-        ) {
+    public function tieneMatriculaAutorizada(User $user, AulaVirtual $aula): bool
+    {
+        $estudiante = $this->resolver->estudiante($user);
+        if (! $estudiante || ! $aula->grupo()->exists()) {
             return false;
         }
 

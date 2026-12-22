@@ -7,17 +7,23 @@ use App\Http\Requests\StoreGrupoDocenteRequest;
 use App\Http\Requests\UpdateGrupoDocenteRequest;
 use App\Models\Grupo;
 use App\Models\GrupoDocente;
+use App\Services\Campus\Aulas\CrearAulaVirtualService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 
 class GrupoDocenteController extends Controller
 {
+    public function __construct(private readonly CrearAulaVirtualService $crearAula) {}
+
     public function store(
         StoreGrupoDocenteRequest $request,
         Grupo $grupo
     ): RedirectResponse {
-        $grupo->docentes()->create(
-            $request->validated()
-        );
+        DB::transaction(function () use ($grupo, $request): void {
+            $grupo = Grupo::query()->lockForUpdate()->findOrFail($grupo->id);
+            $grupo->docentes()->create($request->validated());
+            $this->crearAula->ejecutar($grupo);
+        }, 3);
 
         return back()->with(
             'success',
@@ -37,9 +43,13 @@ class GrupoDocenteController extends Controller
             abort(404);
         }
 
-        $grupoDocente->update(
-            $request->validated()
-        );
+        DB::transaction(function () use ($grupo, $grupoDocente, $request): void {
+            $grupo = Grupo::query()->lockForUpdate()->findOrFail($grupo->id);
+            $grupoDocente->update($request->validated());
+            if ($grupoDocente->activo) {
+                $this->crearAula->ejecutar($grupo);
+            }
+        }, 3);
 
         return back()->with(
             'success',
@@ -94,10 +104,11 @@ class GrupoDocenteController extends Controller
                 );
             }
 
-            $grupoDocente->update([
-                'activo' => true,
-                'fecha_fin' => null,
-            ]);
+            DB::transaction(function () use ($grupo, $grupoDocente): void {
+                $grupo = Grupo::query()->lockForUpdate()->findOrFail($grupo->id);
+                $grupoDocente->update(['activo' => true, 'fecha_fin' => null]);
+                $this->crearAula->ejecutar($grupo);
+            }, 3);
 
             return back()->with(
                 'success',
@@ -114,10 +125,10 @@ class GrupoDocenteController extends Controller
         $grupoDocente->update([
             'activo' => false,
             'fecha_fin' =>
-                min(
+                max($grupoDocente->fecha_inicio->toDateString(), min(
                     now()->toDateString(),
                     $grupo->fecha_fin->format('Y-m-d')
-                ),
+                )),
         ]);
 
         return back()->with(

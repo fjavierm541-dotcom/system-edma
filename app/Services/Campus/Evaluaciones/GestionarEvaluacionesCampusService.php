@@ -2,6 +2,8 @@
 
 namespace App\Services\Campus\Evaluaciones;
 
+use App\Services\Campus\Excepciones\CondicionesIndividualesCampusService;
+
 use App\Models\AulaActividad;
 use App\Models\AulaContenido;
 use App\Models\AulaEvaluacion;
@@ -85,33 +87,7 @@ class GestionarEvaluacionesCampusService
                 throw ValidationException::withMessages(['pregunta' => 'No se pueden agregar preguntas a una evaluación publicada.']);
             }
 
-            $this->validarDefinicionPregunta($datos);
-            $pregunta = AulaPregunta::query()->create(['aula_virtual_id' => $aula->id, 'creado_por' => $actor->id]);
-            $version = AulaPreguntaVersion::query()->create([
-                'aula_pregunta_id' => $pregunta->id,
-                'numero_version' => 1,
-                'tipo' => $datos['tipo'],
-                'enunciado' => $datos['enunciado'],
-                'modo_calificacion' => $datos['modo_calificacion'],
-                'distingue_mayusculas' => (bool) ($datos['distingue_mayusculas'] ?? false),
-                'creada_por' => $actor->id,
-            ]);
-
-            $opcionesDefinidas = collect($datos['opciones'] ?? [])->filter(fn ($opcion) => filled($opcion['texto'] ?? null))->values();
-            foreach ($opcionesDefinidas as $indice => $opcion) {
-                AulaPreguntaOpcion::query()->create([
-                    'aula_pregunta_version_id' => $version->id,
-                    'texto' => trim($opcion['texto']),
-                    'es_correcta' => (bool) ($opcion['es_correcta'] ?? false),
-                    'orden' => $indice + 1,
-                ]);
-            }
-            foreach ($datos['respuestas_aceptadas'] ?? [] as $respuesta) {
-                if (filled($respuesta)) {
-                    AulaPreguntaRespuestaAceptada::query()->create(['aula_pregunta_version_id' => $version->id, 'respuesta' => trim($respuesta)]);
-                }
-            }
-
+            $version = $this->crearVersionPregunta($aula, $actor, $datos);
             $orden = ((int) $evaluacion->preguntas()->lockForUpdate()->max('orden')) + 1;
 
             return AulaEvaluacionPregunta::query()->create([
@@ -123,11 +99,136 @@ class GestionarEvaluacionesCampusService
         }, 3);
     }
 
-    public function publicar(AulaVirtual $aula, AulaEvaluacion $evaluacion): void
+    private function crearVersionPregunta(AulaVirtual $aula, User $actor, array $datos, ?AulaPregunta $pregunta = null): AulaPreguntaVersion
     {
-        DB::transaction(function () use ($aula, $evaluacion): void {
+        $this->validarDefinicionPregunta($datos);
+        $pregunta ??= AulaPregunta::query()->create(['aula_virtual_id' => $aula->id, 'creado_por' => $actor->id]);
+        $version = AulaPreguntaVersion::query()->create([
+            'aula_pregunta_id' => $pregunta->id,
+            'numero_version' => ((int) AulaPreguntaVersion::query()->where('aula_pregunta_id', $pregunta->id)->max('numero_version')) + 1,
+            'tipo' => $datos['tipo'],
+            'enunciado' => $datos['enunciado'],
+            'modo_calificacion' => $datos['modo_calificacion'],
+            'distingue_mayusculas' => $datos['tipo'] === 'respuesta_corta' && (bool) ($datos['distingue_mayusculas'] ?? false),
+            'creada_por' => $actor->id,
+        ]);
+
+        $opcionesDefinidas = collect($datos['opciones'] ?? [])->filter(fn ($opcion) => filled($opcion['texto'] ?? null))->values();
+        foreach ($opcionesDefinidas as $indice => $opcion) {
+            AulaPreguntaOpcion::query()->create([
+                'aula_pregunta_version_id' => $version->id,
+                'texto' => trim($opcion['texto']),
+                'es_correcta' => (bool) ($opcion['es_correcta'] ?? false),
+                'orden' => $indice + 1,
+            ]);
+        }
+        foreach ($datos['respuestas_aceptadas'] ?? [] as $respuesta) {
+            if (filled($respuesta)) {
+                AulaPreguntaRespuestaAceptada::query()->create(['aula_pregunta_version_id' => $version->id, 'respuesta' => trim($respuesta)]);
+            }
+        }
+
+        return $version;
+    }
+
+    public function revisionConstructor(AulaEvaluacion $evaluacion): string
+    {
+        $evaluacion->loadMissing(['actividad.contenido', 'preguntas']);
+        return hash('sha256', serialize([
+            $evaluacion->getAttributes(), $evaluacion->actividad->getAttributes(),
+            $evaluacion->actividad->contenido->getAttributes(),
+            $evaluacion->preguntas->sortBy('id')->map(fn ($item) => $item->getAttributes())->values()->all(),
+        ]));
+    }
+
+    public function guardarConstructor(AulaVirtual $aula, AulaSeccion $seccion, User $actor, array $datos, array $preguntas, ?AulaEvaluacion $evaluacion = null, ?string $revision = null, array $nuevosArchivos = []): AulaEvaluacion
+    {
+        return DB::transaction(function () use ($aula, $seccion, $actor, $datos, $preguntas, $evaluacion, $revision, $nuevosArchivos) {
+            $this->bloquearAulaEditable($aula);
+            if ($evaluacion) {
+                $evaluacion = $this->bloquearEvaluacion($aula, $evaluacion);
+                if ($evaluacion->congelada_at || $evaluacion->intentos()->exists() || $revision !== $this->revisionConstructor($evaluacion)) {
+                    throw ValidationException::withMessages(['evaluacion' => 'El borrador cambió o fue publicado. Abre nuevamente la evaluación antes de guardar.']);
+                }
+            }
+            $evaluacion = $this->guardar($aula, $seccion, $actor, $datos, $evaluacion);
+            $actuales = $evaluacion->preguntas()->with(['preguntaVersion.pregunta', 'preguntaVersion.opciones', 'preguntaVersion.respuestasAceptadas', 'preguntaVersion.archivos.archivo'])->get()->keyBy('id');
+            if ($actuales->contains(fn ($item) => $item->aula_evaluacion_estimulo_id
+                || $item->preguntaVersion->congelada_at
+                || $item->preguntaVersion->url_externa
+                || $item->preguntaVersion->opciones->contains(fn ($opcion) => $opcion->archivo_id))) {
+                throw ValidationException::withMessages(['evaluacion' => 'Este borrador contiene preguntas o recursos que requieren el editor correspondiente.']);
+            }
+            $archivosPermitidos = $actuales->flatMap(fn ($item) => $item->preguntaVersion->archivos)->keyBy('id');
+            $ids = collect($preguntas)->pluck('id')->filter()->map(fn ($id) => (int) $id);
+            if ($ids->duplicates()->isNotEmpty() || $ids->diff($actuales->keys())->isNotEmpty()) {
+                throw ValidationException::withMessages(['preguntas' => 'Las preguntas no corresponden a este borrador.']);
+            }
+            // Solo se desvinculan preguntas de borradores; las versiones del banco se conservan.
+            $evaluacion->preguntas()->whereNotIn('id', $ids)->delete();
+            $desplazamiento = (int) $actuales->max('orden') + count($preguntas) + 1;
+            $evaluacion->preguntas()->increment('orden', $desplazamiento);
+            foreach ($actuales as $actual) {
+                $actual->orden += $desplazamiento;
+                $actual->syncOriginalAttribute('orden');
+            }
+            foreach ($preguntas as $indice => $definicion) {
+                $vinculo = $actuales->get($definicion['id'] ?? null);
+                try {
+                    $this->validarDefinicionPregunta($definicion);
+                    $version = $vinculo?->preguntaVersion;
+                    $vinculos = collect($definicion['archivos'] ?? $version?->archivos->pluck('id')->all() ?? [])->unique()->values();
+                    if ($vinculos->diff($archivosPermitidos->keys())->isNotEmpty()) {
+                        throw ValidationException::withMessages(['archivos' => 'Un recurso no pertenece a este borrador.']);
+                    }
+                    $idsArchivos = $vinculos->map(fn ($id) => $archivosPermitidos->get($id)->archivo)->concat($nuevosArchivos[$indice] ?? [])->unique('id')->values();
+                    if ($idsArchivos->contains(fn ($archivo) => $archivo->estado !== 'disponible')) {
+                        throw ValidationException::withMessages(['archivos' => 'Hay un archivo que ya no está disponible.']);
+                    }
+                    $archivosAnteriores = $version?->archivos->sortBy('orden')->pluck('archivo_id')->values()->all() ?? [];
+                    if (! $version || ! $this->mismaDefinicion($version, $definicion) || $archivosAnteriores !== $idsArchivos->pluck('id')->all()) {
+                        $version = $this->crearVersionPregunta($aula, $actor, $definicion, $version?->pregunta);
+                        foreach ($idsArchivos as $ordenArchivo => $archivo) {
+                            $version->archivos()->create(['archivo_id' => $archivo->id, 'orden' => $ordenArchivo + 1]);
+                        }
+                    }
+                } catch (ValidationException $exception) {
+                    $errores = [];
+                    foreach ($exception->errors() as $campo => $mensajes) {
+                        $errores["preguntas.{$indice}.{$campo}"] = $mensajes;
+                    }
+                    throw ValidationException::withMessages($errores);
+                }
+                $vinculo ??= new AulaEvaluacionPregunta(['aula_evaluacion_id' => $evaluacion->id]);
+                $vinculo->fill(['aula_pregunta_version_id' => $version->id, 'puntos_maximos' => $definicion['puntos_maximos'], 'orden' => $indice + 1])->save();
+            }
+            return $evaluacion;
+        }, 3);
+    }
+
+    private function mismaDefinicion(AulaPreguntaVersion $version, array $datos): bool
+    {
+        return $version->tipo === $datos['tipo']
+            && $version->enunciado === $datos['enunciado']
+            && $version->modo_calificacion === $datos['modo_calificacion']
+            && $version->distingue_mayusculas === (bool) ($datos['distingue_mayusculas'] ?? false)
+            && $version->opciones->sortBy('orden')->map(fn ($opcion) => [
+                'texto' => $opcion->texto, 'es_correcta' => (bool) $opcion->getRawOriginal('es_correcta'),
+            ])->values()->all() === collect($datos['opciones'] ?? [])->map(fn ($opcion) => [
+                'texto' => trim($opcion['texto']), 'es_correcta' => (bool) $opcion['es_correcta'],
+            ])->values()->all()
+            && $version->respuestasAceptadas->pluck('respuesta')->sort()->values()->all()
+                === collect($datos['respuestas_aceptadas'] ?? [])->map(fn ($respuesta) => trim($respuesta))->sort()->values()->all();
+    }
+
+    public function publicar(AulaVirtual $aula, AulaEvaluacion $evaluacion, ?string $revision = null): void
+    {
+        DB::transaction(function () use ($aula, $evaluacion, $revision): void {
             $this->bloquearAulaEditable($aula);
             $evaluacion = $this->bloquearEvaluacion($aula, $evaluacion);
+            if ($revision !== null && ($evaluacion->congelada_at || $revision !== $this->revisionConstructor($evaluacion))) {
+                throw ValidationException::withMessages(['evaluacion' => 'El borrador cambió. Revísalo nuevamente antes de publicar.']);
+            }
             if ($evaluacion->preguntas()->count() === 0) {
                 throw ValidationException::withMessages(['evaluacion' => 'Agrega al menos una pregunta antes de publicar.']);
             }
@@ -153,6 +254,8 @@ class GestionarEvaluacionesCampusService
     public function liberarResultados(AulaVirtual $aula, AulaEvaluacion $evaluacion, User $actor): void
     {
         DB::transaction(function () use ($aula, $evaluacion, $actor): void {
+            $estado = AulaVirtual::query()->lockForUpdate()->findOrFail($aula->id)->estado;
+            abort_unless(in_array($estado, ['activa', 'cerrada'], true), 403);
             $evaluacion = $this->bloquearEvaluacion($aula, $evaluacion);
             if ($evaluacion->modo_resultados !== 'manual') {
                 throw ValidationException::withMessages(['evaluacion' => 'Esta evaluación no utiliza liberación manual.']);
@@ -163,7 +266,7 @@ class GestionarEvaluacionesCampusService
 
     public function iniciar(AulaVirtual $aula, AulaEvaluacion $evaluacion, Matricula $matricula): AulaEvaluacionIntento
     {
-        return DB::transaction(function () use ($aula, $evaluacion, $matricula): AulaEvaluacionIntento {
+        $resultado = DB::transaction(function () use ($aula, $evaluacion, $matricula): AulaEvaluacionIntento|string {
             $evaluacion = $this->bloquearEvaluacion($aula, $evaluacion);
             $matricula = Matricula::query()->whereKey($matricula->id)->lockForUpdate()->firstOrFail();
             $this->validarParticipante($aula, $evaluacion, $matricula);
@@ -177,17 +280,20 @@ class GestionarEvaluacionesCampusService
                 }
             }
 
-            $excepcion = $evaluacion->excepciones()->where('matricula_id', $matricula->id)->whereNull('revocado_at')->latest('autorizado_at')->first();
+            $condiciones = CondicionesIndividualesCampusService::evaluacion($evaluacion, $evaluacion->excepciones()->where('matricula_id', $matricula->id)->whereNull('revocado_at')->get(), $aula);
+            if (($condiciones['desde'] && now()->lt($condiciones['desde'])) || ($condiciones['cierre_efectivo'] && now()->gte($condiciones['cierre_efectivo']))) {
+                return 'La evaluación no está disponible en este momento.';
+            }
             $usados = AulaEvaluacionIntento::query()->where('aula_evaluacion_id', $evaluacion->id)->where('matricula_id', $matricula->id)->count();
-            $maximos = $evaluacion->intentos_maximos === null ? null : $evaluacion->intentos_maximos + (int) ($excepcion?->intentos_adicionales ?? 0);
+            $maximos = $condiciones['intentos'];
             if ($maximos !== null && $usados >= $maximos) {
-                throw ValidationException::withMessages(['intento' => 'Ya utilizaste los intentos disponibles.']);
+                return 'Ya utilizaste los intentos disponibles.';
             }
 
             $inicio = now();
-            $vence = $this->calcularVencimiento($aula, $evaluacion, $excepcion?->cierre_autorizado, (int) ($excepcion?->minutos_adicionales ?? 0), $inicio);
+            $vence = $this->calcularVencimiento($condiciones, $inicio);
             if ($vence->lte($inicio)) {
-                throw ValidationException::withMessages(['intento' => 'La evaluación ya cerró.']);
+                return 'La evaluación ya cerró.';
             }
             $intento = AulaEvaluacionIntento::query()->create([
                 'aula_evaluacion_id' => $evaluacion->id, 'matricula_id' => $matricula->id,
@@ -221,11 +327,15 @@ class GestionarEvaluacionesCampusService
 
             return $intento->fresh(['preguntas.opciones.preguntaOpcion', 'preguntas.evaluacionPregunta.preguntaVersion']);
         }, 3);
+        if (is_string($resultado)) {
+            throw ValidationException::withMessages(['intento' => $resultado]);
+        }
+        return $resultado;
     }
 
-    public function guardarRespuesta(AulaEvaluacionIntento $intento, AulaEvaluacionIntentoPregunta $pregunta, int $revision, ?string $texto, array $opciones): AulaEvaluacionIntentoPregunta
+    public function guardarRespuesta(AulaEvaluacionIntento $intento, AulaEvaluacionIntentoPregunta $pregunta, int $revision, ?string $texto, array $opciones, ?\App\Models\AulaArchivo $archivo = null): AulaEvaluacionIntentoPregunta
     {
-        $resultado = DB::transaction(function () use ($intento, $pregunta, $revision, $texto, $opciones): ?AulaEvaluacionIntentoPregunta {
+        $resultado = DB::transaction(function () use ($intento, $pregunta, $revision, $texto, $opciones, $archivo): ?AulaEvaluacionIntentoPregunta {
             $intento = AulaEvaluacionIntento::query()->with('evaluacion')->lockForUpdate()->findOrFail($intento->id);
             $pregunta = AulaEvaluacionIntentoPregunta::query()->with('opciones')->lockForUpdate()->findOrFail($pregunta->id);
             abort_unless((int) $pregunta->aula_evaluacion_intento_id === (int) $intento->id, 404);
@@ -250,6 +360,23 @@ class GestionarEvaluacionesCampusService
                 throw ValidationException::withMessages(['opciones' => 'Una opción no pertenece a esta pregunta.']);
             }
             $tipo = $pregunta->evaluacionPregunta()->with('preguntaVersion')->firstOrFail()->preguntaVersion->tipo;
+            if ($archivo && ($tipo !== 'entrega_archivo' || $archivo->estado !== 'disponible')) {
+                throw ValidationException::withMessages(['archivo' => 'Esta pregunta no admite ese archivo.']);
+            }
+            if ($tipo === 'entrega_archivo') {
+                if (filled($texto) || $seleccionadas->isNotEmpty()) {
+                    throw ValidationException::withMessages(['respuesta' => 'Adjunta un archivo para responder esta pregunta.']);
+                }
+                if ($archivo) {
+                    $pregunta->archivos()->create([
+                        'archivo_id' => $archivo->id,
+                        'orden' => ((int) $pregunta->archivos()->max('orden')) + 1,
+                    ]);
+                }
+                if (! $pregunta->archivos()->exists()) {
+                    throw ValidationException::withMessages(['archivo' => 'Selecciona un archivo antes de guardar.']);
+                }
+            }
             if (in_array($tipo, ['seleccion_unica', 'verdadero_falso'], true) && $seleccionadas->count() > 1) {
                 throw ValidationException::withMessages(['opciones' => 'Esta pregunta permite seleccionar una sola opción.']);
             }
@@ -257,7 +384,7 @@ class GestionarEvaluacionesCampusService
             if ($seleccionadas->isNotEmpty()) {
                 AulaEvaluacionIntentoOpcion::query()->where('aula_evaluacion_intento_pregunta_id', $pregunta->id)->whereIn('aula_pregunta_opcion_id', $seleccionadas)->update(['seleccionada' => true]);
             }
-            $respondida = filled($texto) || $seleccionadas->isNotEmpty();
+            $respondida = $tipo === 'entrega_archivo' || filled($texto) || $seleccionadas->isNotEmpty();
             $pregunta->update([
                 'respuesta_texto' => filled($texto) ? trim($texto) : null,
                 'respondida_at' => $respondida ? now() : null,
@@ -269,7 +396,7 @@ class GestionarEvaluacionesCampusService
                 $intento->update(['orden_actual' => min($total, $pregunta->orden + 1)]);
             }
 
-            return $pregunta->fresh('opciones');
+            return $pregunta->fresh(['opciones', 'archivos.archivo']);
         }, 3);
 
         if (! $resultado) {
@@ -383,7 +510,7 @@ class GestionarEvaluacionesCampusService
         $tipo = $datos['tipo'];
         $automaticos = ['seleccion_unica', 'seleccion_multiple', 'verdadero_falso'];
         if ((in_array($tipo, $automaticos, true) && $datos['modo_calificacion'] !== 'automatica')
-            || ($tipo === 'respuesta_abierta' && $datos['modo_calificacion'] !== 'manual')) {
+            || (in_array($tipo, ['respuesta_abierta', 'entrega_archivo'], true) && $datos['modo_calificacion'] !== 'manual')) {
             throw ValidationException::withMessages(['modo_calificacion' => 'El modo de calificación no corresponde al tipo de pregunta.']);
         }
         $opciones = collect($datos['opciones'] ?? [])->filter(fn ($opcion) => filled($opcion['texto'] ?? null));
@@ -406,21 +533,13 @@ class GestionarEvaluacionesCampusService
     {
         abort_unless((int) $matricula->grupo_id === (int) $aula->grupo_id && in_array($matricula->estado, ['activa', 'finalizada'], true), 403);
         abort_unless($aula->estado === 'activa' && $evaluacion->actividad->contenido->estado === 'publicado' && $evaluacion->actividad->contenido->seccion->estado === 'publicada', 403);
-        $excepcion = $evaluacion->excepciones()->where('matricula_id', $matricula->id)->whereNull('revocado_at')->latest('autorizado_at')->first();
-        $desde = $excepcion?->disponible_desde_autorizado ?? $evaluacion->disponible_desde;
-        $cierre = $excepcion?->cierre_autorizado ?? $evaluacion->cierre_at;
-        if (($desde && now()->lt($desde)) || ($cierre && now()->gte($cierre))) {
-            throw ValidationException::withMessages(['intento' => 'La evaluación no está disponible en este momento.']);
-        }
     }
 
-    private function calcularVencimiento(AulaVirtual $aula, AulaEvaluacion $evaluacion, ?CarbonInterface $cierreExcepcion, int $minutosExtra, CarbonInterface $inicio): CarbonInterface
+    private function calcularVencimiento(array $condiciones, CarbonInterface $inicio): CarbonInterface
     {
         $limites = collect();
-        if ($evaluacion->duracion_minutos) $limites->push($inicio->copy()->addMinutes($evaluacion->duracion_minutos + $minutosExtra));
-        if ($cierreExcepcion ?? $evaluacion->cierre_at) $limites->push(($cierreExcepcion ?? $evaluacion->cierre_at)->copy());
-        if ($aula->acceso_estudiantes_hasta) $limites->push($aula->acceso_estudiantes_hasta->copy());
-        if ($aula->grupoHistorico?->fecha_fin) $limites->push($aula->grupoHistorico->fecha_fin->copy()->endOfDay());
+        if ($condiciones['duracion']) $limites->push($inicio->copy()->addMinutes($condiciones['duracion']));
+        if ($condiciones['cierre_efectivo']) $limites->push($condiciones['cierre_efectivo']->copy());
         return $limites->isEmpty() ? $inicio->copy()->addYear() : $limites->sortBy(fn ($fecha) => $fecha->timestamp)->first();
     }
 

@@ -37,6 +37,7 @@
             <div class="campus-inline-actions">
                 <a class="btn btn-light" href="{{ route('campus.aulas.evaluaciones', $aula) }}"><i class="bi bi-ui-checks-grid"></i> Evaluaciones</a>
                 @if ($puedeGestionarSecciones)
+                    <a class="btn btn-outline-primary" href="{{ route('campus.aulas.contenidos.importar', $aula) }}"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Importar contenido</a>
                     <button type="button" class="campus-sections__create" data-bs-toggle="modal" data-bs-target="#crearSeccionModal">
                         <i class="bi bi-plus-lg" aria-hidden="true"></i>
                         Nueva sección

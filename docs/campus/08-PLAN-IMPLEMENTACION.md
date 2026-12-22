@@ -89,6 +89,8 @@ La cuenta local exclusiva `edma_testing` dispone de permisos limitados a `system
 
 Implementados el servicio idempotente de creación automática, sincronización de grupos preexistentes, ciclo de vida, política contextual, consulta histórica H04 limitada, listado Mis aulas y vista interior inicial. No incluye contenidos ni módulos B–G funcionales. H05 continúa pendiente antes de cualquier exposición de archivos.
 
+Ajuste del 21-12-2026: creación en preparación al asignar un docente autorizado, aun sin matrícula, con sincronización de grupos existentes y activación estudiantil condicionada al inicio, cierre de matrícula y matrícula activa. Se conserva la creación administrativa excepcional y el ciclo histórico.
+
 ## Etapa 2 — servicios, políticas y pruebas de negocio (posterior, por bloque)
 
 Pendientes técnicos obligatorios de la auditoría:

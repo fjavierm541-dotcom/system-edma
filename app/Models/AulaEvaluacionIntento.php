@@ -37,7 +37,7 @@ class AulaEvaluacionIntento extends Model
 
     public function matricula(): BelongsTo
     {
-        return $this->belongsTo(Matricula::class, 'matricula_id');
+        return $this->belongsTo(Matricula::class, 'matricula_id')->withTrashed();
     }
 
     public function preguntas(): HasMany

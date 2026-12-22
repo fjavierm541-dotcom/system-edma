@@ -22,6 +22,12 @@
                     </div>
                     <p>{{str($asignacion['descripcion'])->limit(160)}}</p>
                     <div class="campus-task-meta">@if($asignacion['fecha'])<span><i class="bi bi-calendar-event"></i> {{$asignacion['fecha']->format('d/m/Y H:i')}}</span>@else<span><i class="bi bi-calendar-minus"></i> Sin fecha definida</span>@endif</div>
+                    @if($asignacion['individual'] ?? false)
+                        <span class="badge text-bg-primary mb-2">Condiciones individuales</span>
+                        @foreach($asignacion['fechas_adicionales'] as $etiqueta => $fecha)
+                            <p class="small mb-2">{{ $etiqueta }}: {{ $fecha->format('d/m/Y H:i') }}</p>
+                        @endforeach
+                    @endif
                     <a class="campus-resource-link" href="{{$asignacion['url']}}">Abrir {{$asignacion['tipo_etiqueta']}} <i class="bi bi-arrow-right"></i></a>
                 </article>
             @empty

@@ -101,12 +101,28 @@ class GestionarArchivoPrivadoCampusService
             || $archivo->calificacionArchivos()->exists()
             || $archivo->tareaEntregaArchivos()->exists()
             || $archivo->anuncioArchivos()->exists()
+            || $archivo->preguntaOpciones()->exists()
+            || $archivo->preguntaArchivos()->exists()
+            || $archivo->evaluacionEstimuloArchivos()->exists()
+            || $archivo->evaluacionIntentoArchivos()->exists()
         ) {
             return;
         }
 
         Storage::disk($archivo->disco)->delete($archivo->ruta_archivo);
         $archivo->delete();
+    }
+
+    public function guardarDetectado(UploadedFile $archivo, AulaVirtual $aula, User $usuario, string $contexto): AulaArchivo
+    {
+        $extension = strtolower($archivo->getClientOriginalExtension());
+        foreach (self::REGLAS as $tipo => $regla) {
+            if (in_array($extension, $regla['extensiones'], true)) {
+                return $this->guardar($archivo, $tipo, $aula, $usuario, $contexto);
+            }
+        }
+
+        throw ValidationException::withMessages(['archivo' => 'El formato del archivo no está permitido.']);
     }
 
     private function validar(UploadedFile $archivo, string $tipo): void

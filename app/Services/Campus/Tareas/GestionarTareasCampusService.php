@@ -2,6 +2,8 @@
 
 namespace App\Services\Campus\Tareas;
 
+use App\Services\Campus\Excepciones\CondicionesIndividualesCampusService;
+
 use App\Models\AulaActividad;
 use App\Models\AulaCalificacion;
 use App\Models\AulaContenido;
@@ -179,21 +181,17 @@ class GestionarTareasCampusService
                     'matricula_id' => $matriculaBloqueada->id,
                 ]);
                 $entrega = AulaTareaEntrega::query()->lockForUpdate()->findOrFail($entrega->id);
-                $excepcion = $entrega->excepciones()->whereNull('revocado_at')->latest('autorizado_at')->first();
-                $cierre = $excepcion?->cierre_autorizado ?? $tareaBloqueada->cierre_entregas;
+                $condiciones = CondicionesIndividualesCampusService::tarea($tareaBloqueada, $entrega->excepciones()->whereNull('revocado_at')->get(), $aulaBloqueada);
+                $cierre = $condiciones['cierre_efectivo'];
                 if ($cierre && $ahora->gt($cierre)) {
                     throw ValidationException::withMessages(['entrega' => 'El período de entrega ha finalizado.']);
                 }
 
-                $limite = $excepcion?->fecha_limite_autorizada ?? $tareaBloqueada->fecha_limite;
-                if ($limite && $ahora->gt($limite) && ! $tareaBloqueada->permite_tardias && ! $excepcion?->fecha_limite_autorizada) {
-                    throw ValidationException::withMessages(['entrega' => 'La fecha límite de entrega ha finalizado.']);
-                }
+                $limite = $condiciones['limite'];
 
                 $enviadas = $entrega->versiones()->where('estado', 'enviada')->count();
-                $maximo = $tareaBloqueada->intentos_maximos;
+                $maximo = $condiciones['intentos'];
                 if ($maximo !== null) {
-                    $maximo += (int) ($excepcion?->intentos_adicionales ?? 0);
                     if ($enviadas >= $maximo) {
                         throw ValidationException::withMessages(['entrega' => 'Ya utilizaste todos los intentos disponibles.']);
                     }
@@ -201,8 +199,7 @@ class GestionarTareasCampusService
                 $correccionSolicitada = $entrega->versiones()->whereNotNull('devuelta_at')->exists();
                 if (
                     $enviadas > 0
-                    && ! $tareaBloqueada->permite_reenvio
-                    && ! $excepcion?->autoriza_reenvio
+                    && ! $condiciones['reenvio']
                     && ! $correccionSolicitada
                 ) {
                     throw ValidationException::withMessages(['entrega' => 'Esta tarea no admite reenvíos voluntarios.']);

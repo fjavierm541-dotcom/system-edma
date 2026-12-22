@@ -262,7 +262,7 @@ class GestionarCalificacionesCampusService
     private function bloquearAulaCalificable(AulaVirtual $aula): AulaVirtual
     {
         $aulaBloqueada = AulaVirtual::query()->lockForUpdate()->findOrFail($aula->id);
-        if (! in_array($aulaBloqueada->estado, ['preparacion', 'activa', 'cerrada'], true)) {
+        if (! in_array($aulaBloqueada->estado, ['activa', 'cerrada'], true)) {
             throw ValidationException::withMessages(['aula' => 'El aula archivada no permite modificar calificaciones.']);
         }
 

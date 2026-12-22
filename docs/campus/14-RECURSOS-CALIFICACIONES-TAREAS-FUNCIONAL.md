@@ -47,3 +47,7 @@ Todos los títulos comienzan con `PRUEBA P06`, `PRUEBA P07` o `PRUEBA P08`. No s
 - No se habilitaron evaluaciones, asistencia ni foros.
 - Los anuncios de esta entrega no adjuntan archivos ni se programan desde la interfaz; conservan el contrato de borrador/publicado solicitado.
 - La interfaz respeta excepciones de tarea ya registradas, pero su administración especializada queda fuera de los controles esenciales solicitados en esta entrega acelerada.
+
+## 16.8 — Excepciones individuales de tareas
+
+La administración docente se integra en el detalle de cada tarea. La matrícula autorizada puede recibir intentos adicionales acumulables, reenvío voluntario, ampliación de fecha límite y cierre especial para entregas tardías, dentro del cierre del aula. El acto de editar revoca la autorización anterior con motivo y registra una nueva; retirar conserva actor, fecha y motivo. La fecha límite aplicada a envíos anteriores permanece inmutable. La matrícula histórica vinculada puede consultarse por el docente autorizado en modo de solo lectura. El estudiante ve exclusivamente las condiciones efectivas propias y las fechas individualizadas de Asignaciones y Calendario.

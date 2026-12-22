@@ -49,20 +49,34 @@
                         <strong>{{ number_format((float) $respuesta->evaluacionPregunta->puntos_maximos, 2) }} puntos</strong>
                     </header>
                     <h2>{{ $version->enunciado }}</h2>
+                    @include('campus.aulas.evaluaciones.apoyo', ['pregunta' => $respuesta->evaluacionPregunta])
 
-                    <form method="POST" action="{{ route('campus.aulas.evaluaciones.respuestas.guardar', [$aula, $evaluacion, $intento, $respuesta]) }}" data-answer-form>
+                    <form method="POST" enctype="multipart/form-data" action="{{ route('campus.aulas.evaluaciones.respuestas.guardar', [$aula, $evaluacion, $intento, $respuesta]) }}" data-answer-form>
                         @csrf @method('PUT')
                         <input type="hidden" name="revision_respuesta" value="{{ $respuesta->revision_respuesta }}" data-answer-revision>
                         <div class="campus-exam-answer-options">
                             @if(in_array($version->tipo, ['seleccion_unica', 'verdadero_falso'], true))
                                 @foreach($respuesta->opciones as $opcion)
-                                    <label class="campus-exam-option"><input type="radio" name="opciones[]" value="{{ $opcion->aula_pregunta_opcion_id }}" @checked($opcion->seleccionada)><span><i class="bi bi-circle" aria-hidden="true"></i>{{ $opcion->preguntaOpcion->texto }}</span></label>
+                                    <label class="campus-exam-option"><input type="radio" name="opciones[]" value="{{ $opcion->aula_pregunta_opcion_id }}" @checked($opcion->seleccionada)><span><i class="bi bi-circle" aria-hidden="true"></i>{{ filled($opcion->preguntaOpcion->texto) ? $opcion->preguntaOpcion->texto : 'Opción '.$opcion->orden }}</span></label>
+                                    @if($opcion->preguntaOpcion->archivo_id)<a class="small ms-3" href="{{ route('campus.aulas.evaluaciones.apoyo', [$aula, $evaluacion, $respuesta->evaluacionPregunta, 'opcion', $opcion->aula_pregunta_opcion_id, 'intento' => $intento->id]) }}" target="_blank" rel="noopener">Consultar archivo de la opción {{ $opcion->orden }}</a>@endif
                                 @endforeach
                             @elseif($version->tipo === 'seleccion_multiple')
                                 <p class="campus-exam-help"><i class="bi bi-info-circle"></i> Puedes seleccionar más de una opción.</p>
                                 @foreach($respuesta->opciones as $opcion)
-                                    <label class="campus-exam-option"><input type="checkbox" name="opciones[]" value="{{ $opcion->aula_pregunta_opcion_id }}" @checked($opcion->seleccionada)><span><i class="bi bi-square" aria-hidden="true"></i>{{ $opcion->preguntaOpcion->texto }}</span></label>
+                                    <label class="campus-exam-option"><input type="checkbox" name="opciones[]" value="{{ $opcion->aula_pregunta_opcion_id }}" @checked($opcion->seleccionada)><span><i class="bi bi-square" aria-hidden="true"></i>{{ filled($opcion->preguntaOpcion->texto) ? $opcion->preguntaOpcion->texto : 'Opción '.$opcion->orden }}</span></label>
+                                    @if($opcion->preguntaOpcion->archivo_id)<a class="small ms-3" href="{{ route('campus.aulas.evaluaciones.apoyo', [$aula, $evaluacion, $respuesta->evaluacionPregunta, 'opcion', $opcion->aula_pregunta_opcion_id, 'intento' => $intento->id]) }}" target="_blank" rel="noopener">Consultar archivo de la opción {{ $opcion->orden }}</a>@endif
                                 @endforeach
+                            @elseif($version->tipo === 'entrega_archivo')
+                                <label class="form-label">Adjuntar archivo o grabación de voz<input class="form-control" type="file" name="archivo" data-answer-file accept=".jpg,.jpeg,.png,.webp,.gif,.mp3,.wav,.m4a,.ogg,.mp4,.webm,.mov,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt"></label>
+                                <p class="small text-muted">Puedes adjuntar archivos adicionales antes de finalizar. Guarda cada archivo y verifica la confirmación.</p>
+                                <div data-answer-files>
+                                    @foreach($respuesta->archivos as $vinculo)
+                                        <a class="d-block text-break" href="{{ route('campus.aulas.evaluaciones.evidencia', [$aula, $evaluacion, $intento, $vinculo]) }}">{{ $vinculo->archivo->nombre_original }}</a>
+                                    @endforeach
+                                </div>
+                            @elseif($version->tipo === 'respuesta_corta')
+                                <label class="visually-hidden" for="respuesta-{{ $respuesta->id }}">Tu respuesta</label>
+                                <input class="form-control" type="text" id="respuesta-{{ $respuesta->id }}" name="respuesta_texto" placeholder="Escribe tu respuesta aquí" value="{{ $respuesta->respuesta_texto }}">
                             @else
                                 <label class="visually-hidden" for="respuesta-{{ $respuesta->id }}">Tu respuesta</label>
                                 <textarea class="form-control campus-exam-text-answer" id="respuesta-{{ $respuesta->id }}" name="respuesta_texto" rows="6" placeholder="Escribe tu respuesta aquí">{{ $respuesta->respuesta_texto }}</textarea>

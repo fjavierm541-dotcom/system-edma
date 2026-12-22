@@ -38,6 +38,11 @@ class GestionarCicloVidaAulaService
         $ahora = now();
         $objetivo = $this->estadoObjetivo($grupo, $ahora);
 
+        if ($aula->estado === 'preparacion' && $objetivo === 'activa'
+            && ! Grupo::query()->whereKey($grupo->id)->matriculaHabilitadaCampus()->exists()) {
+            return $aula->fresh();
+        }
+
         if (self::ORDEN_ESTADOS[$objetivo] < self::ORDEN_ESTADOS[$aula->estado]) {
             return $aula->fresh();
         }

@@ -70,14 +70,8 @@ class CrearAulaVirtualService
 
     private function grupoHabilitado(Grupo $grupo): bool
     {
-        $finMatricula = $grupo->periodoAcademico?->fecha_fin_matricula;
-
-        if (! $finMatricula || ! now()->startOfDay()->gt($finMatricula->copy()->startOfDay())) {
-            return false;
-        }
-
-        return $grupo->matriculas()
-            ->where('estado', 'activa')
+        return Grupo::query()->whereKey($grupo->id)
+            ->where(fn ($query) => $query->preparacionDocenteCampus()->orWhere(fn ($query) => $query->matriculaHabilitadaCampus()))
             ->exists();
     }
 }
