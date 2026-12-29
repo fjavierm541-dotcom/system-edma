@@ -54,8 +54,9 @@ Cada tarea implementa únicamente migraciones nuevas y modelos relacionados, inc
 | 41 | G | create_aula_foros_table |
 | 42 | G | create_aula_foro_participaciones_table |
 | 43 | G | create_aula_foro_historial_participaciones_table |
+| 44 | A | add_portadas_to_aulas_virtuales_table (22-12-2026) |
 
-Nota: A contiene 4 migraciones; B 5; C 5; D 8; E 15; F 3; G 3. Índices de FK con cobertura explícita; no añadir redundantes. Para down, el orden inverso importa; operaciones destructivas solo en base desechable con autorización.
+Nota: A contiene 5 migraciones (4 originales y la ampliación #44 del 22-12-2026); B 5; C 5; D 8; E 15; F 3; G 3. Índices de FK con cobertura explícita; no añadir redundantes. Para down, el orden inverso importa; operaciones destructivas solo en base desechable con autorización.
 
 ## Puertas de verificación por bloque
 - Antes: comparar contrato con migrations y schema local. Reportar discrepancia si una tabla o columna ya existe; no crear duplicados ni envolver errores con hasTable/hasColumn indiscriminadamente.
@@ -84,6 +85,33 @@ Se conserva la columna adicional `periodos_academicos.dias_acceso_post_cierre`. 
 La cuenta local exclusiva `edma_testing` dispone de permisos limitados a `system_edma_testing`; su acceso a `system_edma` está denegado. Antes de cada prueba que pueda escribir, verificar el destino con SELECT DATABASE(), la identidad con CURRENT_USER(), el aislamiento y la configuración efectiva; conservar el esquema aplicado y utilizar transacciones de datos reversibles.
 
 **Estado:** implementación estructural completada y aprobada. Las funcionalidades del Campus todavía requieren desarrollo y pruebas; continuar con la etapa 2 únicamente dentro del alcance expresamente autorizado.
+
+## Ampliación estructural 16.11 — 22 de diciembre de 2026
+
+La migración #44 fue validada primero en `system_edma_testing` (2 pruebas, 95 aserciones) y aplicada a `system_edma` con autorización expresa y respaldo previo. Se agregó exclusivamente la configuración de portada a `aulas_virtuales`, con FK `fk_c01_02` NO ACTION predeterminada por compatibilidad con el CHECK `ck_c01_01` de MySQL 8.0.30 e índice no único `ix_fk_c01_02`.
+
+| Indicador | Resultado tras ampliación |
+|---|---:|
+| Tablas totales | 82 |
+| Migraciones registradas | 87 |
+| Tablas del Campus | 42 |
+| Migraciones incrementales del Campus | 44 |
+| Columnas en `aulas_virtuales` | 13 |
+| Columnas en tablas del Campus | 420 |
+| Claves foráneas del Campus | 91 |
+| Restricciones únicas adicionales a PK | 29 |
+| Índices secundarios no únicos | 89 |
+| CHECK activos | 67 |
+
+En `system_edma` se conservaron los recuentos de las tablas existentes (solo aumentó el registro de migraciones), los atributos previos de las dos aulas y sus portadas automáticas con los tres campos NULL. Se verificó que los archivos de entorno permanecen intactos y que no hay migraciones pendientes. El nuevo inventario sustituye los recuentos del cierre del día 19 sin alterar ese registro histórico. La personalización funcional y los controles de archivos específicos de portada siguen pendientes.
+
+## Personalización visual funcional 16.11 — 22 de diciembre de 2026
+
+Implementados el catálogo institucional local, paleta de colores, carga y restauración de imagen personalizada, modal con previsualización, resolución compartida en tarjetas y encabezado, autorización y almacenamiento privado H05. Se validaron las operaciones y regresiones con 6 pruebas y 486 aserciones, compilación Vite y revisión visual de escritorio y celular. La configuración de apariencia y los datos académicos permanecen independientes. No se agregó ninguna migración.
+
+## Supervisión administrativa y terminología 16.12 — 22 de diciembre de 2026
+
+Implementado el acceso de Administración a Aulas virtuales en Gestión académica del Portal, con listado, filtros, indicadores, detalle operativo y detección de grupos con asignación activa sin aula. La sincronización explícita emplea el ciclo de vida aprobado; las consultas administrativas se limitan a información académica y agregados, respetando H04/H05. Se unificó la terminología visible de Evaluaciones y Crear evaluación. Validación focalizada de 9 pruebas y 541 aserciones en `system_edma_testing`. El esquema permanece vigente.
 
 ## Punto 02 funcional — infraestructura y acceso a aulas (20-12-2026)
 

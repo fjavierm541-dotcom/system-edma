@@ -168,3 +168,25 @@ La enumeración exacta del diccionario da 17 columnas en aula_evaluaciones y 12 
 ## 21 de diciembre de 2026 — propuesta 16.11 pendiente de aprobación estructural
 
 - Se solicita personalización de la apariencia del aula mediante portada institucional, color o imagen privada. La revisión de la estructura confirma que requiere campos específicos en `aulas_virtuales` y un vínculo con `aula_archivos`. La propuesta [Personalización visual de aulas](campus/PROPUESTA-16.11-PERSONALIZACION-AULAS.md) queda pendiente de aprobación en Diseño de Base de Datos. Se mantiene vigente el esquema y la apariencia aprobados.
+
+## 22 de diciembre de 2026 — aprobación estructural 16.11 y validación en pruebas
+
+- Se aprueban las tres columnas opcionales `portada_clave`, `portada_color` y `portada_archivo_id`, el índice no único `ix_fk_c01_02`, la FK `fk_c01_02` con acciones NO ACTION predeterminadas y el CHECK `ck_c01_01` de exclusividad. La migración incremental se aplicó únicamente en `system_edma_testing` y superó las pruebas focalizadas. Queda pendiente su aplicación en `system_edma` y la actualización del inventario definitivo. No se ha iniciado la implementación visual.
+
+## 22 de diciembre de 2026 — aplicación definitiva de la ampliación estructural 16.11
+
+- Con autorización expresa y respaldo previo, se aplicó exclusivamente `2026_12_22_000044_add_portadas_to_aulas_virtuales_table.php` en `system_edma`. El CHECK y la FK con NO ACTION predeterminadas son compatibles en MySQL 8.0.30; se confirma la excepción de acciones referenciales de esta FK. Recuentos finales: 82 tablas, 87 migraciones registradas, 13 columnas de aula, 420 columnas en 42 tablas Campus, 91 FK, 89 índices secundarios no únicos, 29 únicos adicionales a las PK y 67 CHECK activos.
+- Se conservaron los recuentos de datos (excepto el nuevo registro de migración), los atributos originales de las dos aulas y los tres campos de portada NULL en ambas. Los archivos de entorno permanecen intactos y no hay migraciones pendientes. Se actualiza el inventario estructural definitivo.
+- La futura personalización reutilizará archivos privados del contexto académico, con validación de formato, MIME, dimensiones y tamaño, catálogo y paleta autorizados, acceso H05, reemplazo transaccional sin sobrescribir archivos y comprobación de portadas en la limpieza de referencias. Se mantiene la restricción de gestión según rol y estado. Los servicios y la interfaz quedan pendientes.
+
+## 22 de diciembre de 2026 — personalización funcional de aulas 16.11
+
+- Se habilitan cuatro portadas institucionales locales, ocho colores de paleta, imagen privada y restauración automática mediante modal docente. Los tres campos NULL conservan la apariencia vigente. La presentación compartida aplica la configuración a las tarjetas y al encabezado, con retorno seguro a la automática si falta una imagen.
+- La carga JPEG, PNG y WebP se limita a 3 MiB y dimensiones validadas, con rutas privadas nuevas por aula. La autorización de gestión se limita al docente vigente en preparación o activa y la lectura usa la política contextual; se mantiene H05. La sustitución transaccional conserva archivos referenciados y la importación preserva la portada del aula de destino. El esquema permanece sin cambios.
+- Validación funcional: 6 pruebas focalizadas, 486 aserciones satisfactorias, compilación Vite y revisión visual en Chrome en escritorio y móvil.
+
+## 22 de diciembre de 2026 — supervisión administrativa y terminología 16.12
+
+- Administración supervisa las aulas desde Gestión académica del Portal, mediante la sesión `web` y el rol Administrador activo. La consulta institucional incluye indicadores, filtros, datos académicos, cantidades de contenidos y apariencia seleccionada. Las imágenes personalizadas se identifican por su modalidad privada; los archivos, respuestas, entregas y calificaciones individuales quedan protegidos por H04/H05 y las políticas contextuales de Campus.
+- Se identifican grupos con asignación docente activa sin aula y su elegibilidad. La sincronización explícita reutiliza los servicios del ciclo de vida y preserva su idempotencia; la consulta no altera los estados. Administración mantiene el acceso a la gestión académica del grupo existente, cuya operación es independiente de la gestión pedagógica docente.
+- Se adopta «Evaluaciones» como denominación general visible, «Crear evaluación» como acción de creación y Examen/Quiz para los tipos correspondientes. Se conservan rutas, tipos internos y el constructor. Validación focalizada: 9 pruebas y 541 aserciones satisfactorias.

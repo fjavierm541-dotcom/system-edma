@@ -36,6 +36,11 @@ class AulaArchivo extends Model
         return $this->hasMany(AulaMaterial::class, 'archivo_id');
     }
 
+    public function aulasComoPortada(): HasMany
+    {
+        return $this->hasMany(AulaVirtual::class, 'portada_archivo_id');
+    }
+
     public function vinculos(): HasMany
     {
         return $this->hasMany(AulaArchivoVinculo::class, 'archivo_id');

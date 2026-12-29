@@ -11,7 +11,7 @@
         <div class="campus-sections__heading">
             <div><span class="campus-welcome__eyebrow">Trabajo académico</span><h2>Asignaciones</h2><p>Consulta instrucciones, fechas y entregas de cada tarea.</p></div>
             <div class="campus-inline-actions">
-                <a class="btn btn-light" href="{{ route('campus.aulas.evaluaciones', $aula) }}"><i class="bi bi-ui-checks-grid"></i> Exámenes y quices</a>
+                <a class="btn btn-light" href="{{ route('campus.aulas.evaluaciones', $aula) }}"><i class="bi bi-ui-checks-grid"></i> Evaluaciones</a>
                 @if ($puedeGestionar)<button class="campus-sections__create" data-bs-toggle="modal" data-bs-target="#crearTarea"><i class="bi bi-plus-lg"></i> Nueva tarea</button>@endif
             </div>
         </div>

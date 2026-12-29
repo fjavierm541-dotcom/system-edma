@@ -302,6 +302,11 @@
                     </span>
                 </a>
 
+                <a href="{{ route('portal.aulas-virtuales.index') }}" @class(['portal-menu-link', 'active' => request()->routeIs('portal.aulas-virtuales.*')])>
+                    <i class="bi bi-mortarboard" aria-hidden="true"></i>
+                    <span>Aulas virtuales</span>
+                </a>
+
 
                 <a
                     href="{{

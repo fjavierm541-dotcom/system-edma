@@ -6,6 +6,7 @@ use App\Models\AulaArchivo;
 use App\Models\AulaVirtual;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -64,18 +65,14 @@ class GestionarArchivoPrivadoCampusService
             $extension
         );
 
-        $rutaGuardada = Storage::disk(self::DISCO)->putFileAs(
-            dirname($ruta),
-            $archivo,
-            basename($ruta)
-        );
-        if ($rutaGuardada !== $ruta) {
-            throw ValidationException::withMessages([
-                'archivo' => 'No fue posible almacenar el archivo. Intenta nuevamente.',
-            ]);
-        }
-
         try {
+            $rutaGuardada = Storage::disk(self::DISCO)->putFileAs(dirname($ruta), $archivo, basename($ruta));
+            if ($rutaGuardada !== $ruta) {
+                throw ValidationException::withMessages([
+                    'archivo' => 'No fue posible almacenar el archivo. Intenta nuevamente.',
+                ]);
+            }
+
             return AulaArchivo::query()->create([
                 'disco' => self::DISCO,
                 'ruta_archivo' => $ruta,
@@ -95,22 +92,30 @@ class GestionarArchivoPrivadoCampusService
 
     public function eliminarSiHuerfano(AulaArchivo $archivo): void
     {
-        if (
-            $archivo->materiales()->exists()
-            || $archivo->vinculos()->exists()
-            || $archivo->calificacionArchivos()->exists()
-            || $archivo->tareaEntregaArchivos()->exists()
-            || $archivo->anuncioArchivos()->exists()
-            || $archivo->preguntaOpciones()->exists()
-            || $archivo->preguntaArchivos()->exists()
-            || $archivo->evaluacionEstimuloArchivos()->exists()
-            || $archivo->evaluacionIntentoArchivos()->exists()
-        ) {
-            return;
-        }
+        DB::transaction(function () use ($archivo): void {
+            $archivo = AulaArchivo::query()->lockForUpdate()->find($archivo->id);
+            if (! $archivo
+                || $archivo->materiales()->exists()
+                || $archivo->aulasComoPortada()->exists()
+                || $archivo->vinculos()->exists()
+                || $archivo->calificacionArchivos()->exists()
+                || $archivo->tareaEntregaArchivos()->exists()
+                || $archivo->anuncioArchivos()->exists()
+                || $archivo->preguntaOpciones()->exists()
+                || $archivo->preguntaArchivos()->exists()
+                || $archivo->evaluacionEstimuloArchivos()->exists()
+                || $archivo->evaluacionIntentoArchivos()->exists()
+            ) {
+                return;
+            }
 
-        Storage::disk($archivo->disco)->delete($archivo->ruta_archivo);
-        $archivo->delete();
+            if (! $archivo->delete()) {
+                return;
+            }
+            if (! Storage::disk($archivo->disco)->delete($archivo->ruta_archivo)) {
+                throw new \RuntimeException('No fue posible retirar el archivo huérfano.');
+            }
+        });
     }
 
     public function guardarDetectado(UploadedFile $archivo, AulaVirtual $aula, User $usuario, string $contexto): AulaArchivo

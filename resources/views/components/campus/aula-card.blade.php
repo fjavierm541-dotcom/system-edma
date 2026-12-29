@@ -18,11 +18,7 @@
         'jóvenes_adultos' => 'Jóvenes y adultos',
         default => str($programa?->segmento ?? 'Sin segmento')->replace('_', ' ')->title(),
     };
-    $portada = match ($programa?->segmento) {
-        'niños' => asset('images/website/program-kids.jpg'),
-        'jóvenes_adultos' => asset('images/website/program-adults.jpg'),
-        default => null,
-    };
+    $portada = app(\App\Services\Campus\Aulas\GestionarPortadaAulaService::class)->resolver($aula);
     $estadoEtiqueta = match ($aula->estado) {
         'preparacion' => 'Preparación',
         'activa' => 'Activa',
@@ -33,12 +29,11 @@
 @endphp
 
 <article {{ $attributes->class('campus-aula-card') }}>
-    <div class="campus-aula-card__cover {{ $portada ? '' : 'campus-aula-card__cover--fallback' }}">
-        @if($portada)
-            <img src="{{ $portada }}" alt="" loading="lazy">
-        @else
-            <i class="bi bi-mortarboard" aria-hidden="true"></i>
+    <div class="campus-aula-card__cover {{ !$portada['imagen'] && !$portada['color'] ? 'campus-aula-card__cover--fallback' : '' }}" @if($portada['color']) style="background-color: {{ $portada['color'] }}" @endif>
+        @if($portada['imagen'])
+            <img src="{{ $portada['imagen'] }}" data-campus-cover-image data-fallback-src="{{ $portada['predeterminada'] }}" alt="" loading="lazy">
         @endif
+        <i class="bi bi-mortarboard" data-campus-cover-fallback aria-hidden="true" @if($portada['imagen'] || $portada['color']) hidden @endif></i>
         <div class="campus-aula-card__header">
             <span>{{ $programa?->nombre ?? 'Programa no disponible' }}</span>
             <span class="campus-aula-status campus-aula-status--{{ $aula->estado }}">{{ $estadoEtiqueta }}</span>

@@ -89,6 +89,7 @@ class ObtenerDashboardDocenteService
             'aulas' => (clone $consultaAulas)
                 ->with([
                     'grupoHistorico.nivelHistorico.programaHistorico',
+                    'portadaArchivo',
                     'grupoHistorico.periodoAcademicoHistorico',
                     'grupoHistorico.docentes.docente.empleado.persona',
                 ])

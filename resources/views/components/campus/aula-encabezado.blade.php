@@ -5,6 +5,9 @@
     $nivel = $grupo?->nivelHistorico;
     $programa = $nivel?->programaHistorico;
     $periodo = $grupo?->periodoAcademicoHistorico;
+    $servicioPortada = app(\App\Services\Campus\Aulas\GestionarPortadaAulaService::class);
+    $portada = $servicioPortada->resolver($aula);
+    $puedePersonalizar = \Illuminate\Support\Facades\Gate::forUser(auth('campus')->user())->allows('manageSections', $aula);
     $estadoEtiqueta = match ($aula->estado) {
         'preparacion' => 'Preparación',
         'activa' => 'Activa',
@@ -20,7 +23,10 @@
     <span aria-current="page">{{ $grupo?->nombre ?? 'Aula' }}</span>
 </nav>
 
-<header class="campus-classroom-header">
+<header @class(['campus-classroom-header', 'campus-classroom-header--personalizado' => $portada['personalizada']]) @if($portada['color']) style="--campus-classroom-color: {{ $portada['color'] }}" @endif>
+    @if($portada['personalizada'] && $portada['imagen'])
+        <img class="campus-classroom-header__image" data-campus-cover-image src="{{ $portada['imagen'] }}" alt="">
+    @endif
     <div>
         <div class="campus-classroom-header__meta">
             <span>{{ $programa?->nombre ?? 'Programa no disponible' }}</span>
@@ -30,13 +36,24 @@
         <p>{{ $nivel?->nombre ?? 'Nivel no disponible' }} · {{ $periodo?->nombre ?? 'Período no disponible' }}</p>
     </div>
 
-    @if ($puedeGestionar)
+    @if ($puedeGestionar || $puedePersonalizar)
+    <div class="campus-classroom-header__actions">
+        @if ($puedeGestionar)
         <span class="campus-classroom-header__role">
             <i class="bi bi-shield-check" aria-hidden="true"></i>
             Gestión docente habilitada
         </span>
+        @endif
+        @if ($puedePersonalizar)
+            <button type="button" class="campus-classroom-header__customize" data-bs-toggle="modal" data-bs-target="#personalizarAulaModal"><i class="bi bi-palette" aria-hidden="true"></i> Personalizar aula</button>
+        @endif
+    </div>
     @endif
 </header>
+
+@if ($puedePersonalizar)
+    <x-campus.aula-portada-modal :aula="$aula" :portada="$portada" />
+@endif
 
 <nav class="campus-classroom-nav" aria-label="Navegación del aula">
     <a href="{{ route('campus.aulas.show', $aula) }}" @class(['active' => $pagina === 'inicio']) @if ($pagina === 'inicio') aria-current="page" @endif>

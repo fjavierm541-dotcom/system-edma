@@ -29,12 +29,14 @@ class SincronizarAulasVirtualesService
             $consulta->whereKey($grupoIds);
         }
 
-        $consulta->orderBy('id')->each(function (Grupo $grupo) use (&$creadas): void {
-            $existia = AulaVirtual::query()->where('grupo_id', $grupo->id)->exists();
+        $consulta->orderBy('id')->each(function (Grupo $grupo) use (&$creadas, &$actualizadas): void {
+            $existente = AulaVirtual::query()->where('grupo_id', $grupo->id)->first();
             $aula = $this->crear->ejecutar($grupo);
 
-            if ($aula && ! $existia) {
+            if ($aula && ! $existente) {
                 $creadas++;
+            } elseif ($aula && $existente->estado !== $aula->estado) {
+                $actualizadas++;
             }
         });
 

@@ -61,3 +61,7 @@ La modalidad `entrega_archivo` permite adjuntar documentos, imágenes, videos y 
 ## 16.8 — Excepciones individuales de evaluaciones
 
 El docente puede crear, consultar, sustituir y retirar autorizaciones por matrícula desde el borrador guardado o el detalle de la evaluación. Los minutos e intentos vigentes se suman y la disponibilidad toma las fechas más favorables dentro de los límites del aula. La autorización requiere un beneficio concreto y motivo. Los cambios conservan la auditoría por revocación y nueva autorización; se aplican a nuevos intentos y nunca recalculan `vence_at` de intentos iniciados. Si un intento vence y el nuevo inicio se rechaza, su finalización por tiempo permanece confirmada. Asignaciones y Calendario muestran las fechas efectivas de la matrícula. La reposición sobre la misma evaluación usa intentos adicionales y fechas especiales mientras las claves permanezcan protegidas. Una evaluación distinta publicada exclusivamente para una matrícula requiere un mecanismo de destinatarios que el esquema actual no contempla.
+
+## 16.12 — Terminología (22-12-2026)
+
+Las interfaces utilizan Evaluaciones como nombre general del módulo y Crear evaluación para la acción correspondiente; Examen y Quiz identifican los tipos individuales. El listado, el acceso desde Asignaciones y el encabezado de creación están actualizados. Se mantienen los valores internos, las rutas y el comportamiento del constructor y de los intentos.

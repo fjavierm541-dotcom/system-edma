@@ -57,6 +57,7 @@ class ObtenerDashboardEstudianteService
             })
             ->with([
                 'grupoHistorico.nivelHistorico.programaHistorico',
+                'portadaArchivo',
                 'grupoHistorico.periodoAcademicoHistorico',
                 'grupoHistorico.docentes.docente.empleado.persona',
             ])

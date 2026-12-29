@@ -100,6 +100,7 @@ class ListarAulasAutorizadasService
         }
 
         $consulta->with([
+            'portadaArchivo',
             'grupoHistorico.nivelHistorico.programaHistorico',
             'grupoHistorico.periodoAcademicoHistorico',
             'grupoHistorico.docentes.docente.empleado.persona',

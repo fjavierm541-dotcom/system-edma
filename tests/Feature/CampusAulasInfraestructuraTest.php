@@ -93,6 +93,297 @@ class CampusAulasInfraestructuraTest extends TestCase
         }
     }
 
+    public function test_supervision_administrativa_consulta_indicadores_filtros_y_sincronizacion_sin_acceso_pedagogico(): void
+    {
+        Storage::fake('local');
+        $base = AulaVirtual::query()->selectRaw('estado, COUNT(*) total')->groupBy('estado')->pluck('total', 'estado');
+        $activaContexto = $this->crearContextoAcademico('2031-06-01', '2031-08-31', '2031-05-31');
+        $preparacionContexto = $this->crearContextoAcademico('2031-07-01', '2031-09-30', '2031-06-30');
+        $cerradaContexto = $this->crearContextoAcademico('2031-03-01', '2031-05-31', '2031-02-28');
+        $archivadaContexto = $this->crearContextoAcademico('2031-02-01', '2031-04-30', '2031-01-31');
+        $pendienteContexto = $this->crearContextoAcademico('2031-07-01', '2031-09-30', '2031-06-30');
+        $invalidoContexto = $this->crearContextoAcademico('2031-07-01', '2031-09-30', '2031-06-30');
+        $docente = $this->crearDocenteConUsuario('9151');
+        $historico = $this->crearDocenteConUsuario('9152');
+        $desactivado = $this->crearDocenteConUsuario('9153');
+        $desactivado['user']->update(['activo' => false]);
+        $estudiante = $this->crearEstudianteConUsuario('9154', $activaContexto['nivel_id']);
+        $otroEstudiante = $this->crearEstudianteConUsuario('9155', $activaContexto['nivel_id']);
+        $retirado = $this->crearEstudianteConUsuario('9156', $activaContexto['nivel_id']);
+        $admin = $this->crearUsuario($this->crearPersona('AdministracionSupervision'), 'EDMA-ADM-2099-9157', 'Administrador');
+        foreach ([$activaContexto, $preparacionContexto, $cerradaContexto, $pendienteContexto] as $contexto) {
+            $this->crearAsignacion($docente['docente_id'], $contexto['grupo']->id, true);
+        }
+        $this->crearAsignacion($historico['docente_id'], $archivadaContexto['grupo']->id, false);
+        $this->crearAsignacion($desactivado['docente_id'], $invalidoContexto['grupo']->id, true);
+        $this->crearMatricula($estudiante['estudiante_id'], $activaContexto['grupo']->id, 'activa');
+        $this->crearMatricula($otroEstudiante['estudiante_id'], $activaContexto['grupo']->id, 'activa');
+        $this->crearMatricula($retirado['estudiante_id'], $activaContexto['grupo']->id, 'finalizada');
+        $crear = $this->app->make(CrearAulaVirtualService::class);
+        $activa = $crear->ejecutar($activaContexto['grupo']);
+        $preparacion = $crear->ejecutar($preparacionContexto['grupo']);
+        $cerrada = $crear->ejecutar($cerradaContexto['grupo'], true);
+        $archivada = $crear->ejecutar($archivadaContexto['grupo'], true);
+        $archivadaContexto['grupo']->delete();
+        $docenteHistorico = \App\Models\Docente::findOrFail($historico['docente_id']);
+        $empleadoHistorico = $docenteHistorico->empleado;
+        $personaHistorica = $empleadoHistorico->persona;
+        $docenteHistorico->delete();
+        $empleadoHistorico->delete();
+        $personaHistorica->delete();
+        $preparacion->update(['portada_clave' => 'ingles_ninos']);
+        $cerrada->update(['portada_color' => '#13678A']);
+        $seccion = $activa->secciones()->firstOrFail();
+
+        $index = route('portal.aulas-virtuales.index');
+        $sincronizar = route('portal.aulas-virtuales.sincronizar');
+        $this->get($index)->assertRedirect(route('login'));
+        $this->actingAs($admin, 'web')->withSession(['password_hash_web' => $admin->getAuthPassword()]);
+        $this->get(route('campus.aulas.show', $activa))->assertRedirect(route('campus.login'));
+
+        $this->autenticarCampus($docente['user']);
+        $this->post(route('campus.aulas.materiales.store', [$activa, $seccion]), ['titulo' => 'Material privado de supervisión', 'tipo_recurso' => 'texto', 'contenido_texto' => 'Contenido pedagógico reservado'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(route('campus.aulas.tareas.store', [$activa, $seccion]), [
+            'titulo' => 'Tarea privada de supervisión', 'descripcion' => 'Instrucciones privadas', 'puntos_maximos' => 10,
+            'intentos_maximos' => 1, 'metodo_calificacion_intentos' => 'mejor', 'modalidades' => ['texto'],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $tarea = $seccion->contenidos()->where('tipo', 'tarea')->firstOrFail()->actividad->tarea;
+        $this->patch(route('campus.aulas.tareas.estado', [$activa, $tarea]), ['estado' => 'publicado'])->assertRedirect();
+        $evaluaciones = $this->app->make(GestionarEvaluacionesCampusService::class);
+        $quiz = $evaluaciones->guardar($activa, $seccion, $docente['user'], ['titulo' => 'Quiz privado de supervisión', 'categoria' => 'quiz', 'puntos_maximos' => 1, 'duracion_minutos' => 10, 'intentos_maximos' => 1, 'metodo_calificacion_intentos' => 'mejor', 'navegacion' => 'libre', 'modo_resultados' => 'manual']);
+        $evaluaciones->agregarPregunta($activa, $quiz, $docente['user'], ['tipo' => 'seleccion_unica', 'modo_calificacion' => 'automatica', 'enunciado' => 'Pregunta confidencial', 'puntos_maximos' => 1, 'opciones' => [['texto' => 'Clave correcta confidencial', 'es_correcta' => true], ['texto' => 'Opción incorrecta', 'es_correcta' => false]]]);
+        $evaluaciones->publicar($activa, $quiz);
+        $this->put(route('campus.aulas.portada.update', $activa), ['seleccion' => 'personalizada', 'imagen' => UploadedFile::fake()->image('portada-privada.png', 640, 240)])->assertRedirect()->assertSessionHasNoErrors();
+        $archivo = $activa->fresh()->portadaArchivo;
+        $this->get(route('campus.aulas.evaluaciones', $activa))->assertOk()->assertSee('Evaluaciones')->assertSee('Crear evaluación')->assertDontSee('quices');
+        $this->get(route('campus.aulas.evaluaciones.crear', $activa))->assertOk()->assertSee('Crear evaluación')->assertSee('data-evaluation-builder', false);
+        $this->get(route('campus.aulas.tareas', $activa))->assertOk()->assertSee('Evaluaciones')->assertDontSee('quices');
+        $this->autenticarCampus($estudiante['user'])->post(route('campus.aulas.tareas.entregar', [$activa, $tarea]), ['contenido_texto' => 'Entrega estudiantil confidencial', 'enviar' => 1])->assertRedirect();
+        $this->get(route('campus.aulas.evaluaciones', $activa))->assertOk()->assertSee('Quiz')->assertDontSee('Crear evaluación')->assertDontSee('quices');
+
+        $this->actingAs($admin, 'web')->withSession(['password_hash_web' => $admin->getAuthPassword()]);
+        $vista = $this->get($index)->assertOk()->assertSee('Aulas virtuales')->assertSee('Sincronizar aulas')
+            ->assertSee($activaContexto['grupo']->nombre)->assertSee($archivadaContexto['grupo']->nombre)->assertSee('Docente9152')
+            ->assertSee($pendienteContexto['grupo']->nombre)->assertSee($invalidoContexto['grupo']->nombre)->assertSee('Revisar condiciones académicas');
+        $resumen = $vista->viewData('resumen');
+        $this->assertSame((int)$base->sum() + 4, $resumen['total']);
+        foreach (['activa', 'preparacion', 'cerrada', 'archivada'] as $estado) {
+            $this->assertSame((int)$base->get($estado, 0) + 1, $resumen[$estado]);
+        }
+        $this->assertSame(15, $vista->viewData('aulas')->perPage());
+        $filtrada = $this->get(route('portal.aulas-virtuales.index', ['buscar' => $activaContexto['grupo']->codigo, 'periodo' => $activaContexto['grupo']->periodo_academico_id, 'programa' => $activaContexto['grupo']->nivel->programa_id, 'nivel' => $activaContexto['nivel_id'], 'docente' => $docente['docente_id'], 'estado' => 'activa']))->assertOk();
+        $this->assertSame(1, $filtrada->viewData('aulas')->total());
+        $this->assertSame(2, (int)$filtrada->viewData('aulas')->first()->estudiantes_activos);
+        foreach (['periodo' => $activaContexto['grupo']->periodo_academico_id, 'programa' => $activaContexto['grupo']->nivel->programa_id, 'nivel' => $activaContexto['nivel_id']] as $filtro => $valor) {
+            $this->get(route('portal.aulas-virtuales.index', [$filtro => $valor]))->assertOk()->assertViewHas('aulas', fn ($listado) => $listado->total() === 1 && $listado->first()->id === $activa->id);
+        }
+        $this->get(route('portal.aulas-virtuales.index', ['estado' => 'activa']))->assertOk()->assertViewHas('aulas', fn ($listado) => $listado->total() === (int)$base->get('activa', 0) + 1);
+        $this->get(route('portal.aulas-virtuales.index', ['docente' => $docente['docente_id']]))->assertOk()->assertViewHas('aulas', fn ($listado) => $listado->total() === 3);
+        $this->get(route('portal.aulas-virtuales.index', ['estado' => 'archivada', 'buscar' => $archivadaContexto['grupo']->codigo, 'docente' => $historico['docente_id']]))->assertOk()->assertViewHas('aulas', fn ($listado) => $listado->total() === 1);
+        $this->get(route('portal.aulas-virtuales.index', ['buscar' => 'grupo-imposible-supervision']))->assertOk()->assertSee('No hay aulas disponibles');
+        $detalle = $this->get(route('portal.aulas-virtuales.show', $activa))->assertOk()->assertSee('Imagen personalizada')->assertSee('Ver grupo académico')
+            ->assertDontSee($archivo->ruta_archivo)->assertDontSee($archivo->nombre_original)->assertDontSee('Contenido pedagógico reservado')->assertDontSee('Pregunta confidencial')->assertDontSee('Clave correcta confidencial')->assertDontSee('Entrega estudiantil confidencial')->assertDontSee('Personalizar aula');
+        $this->assertSame(['evaluacion' => 1, 'material' => 1, 'tarea' => 1], $detalle->viewData('conteos')->sortKeys()->all());
+        $this->get(route('portal.aulas-virtuales.show', $preparacion))->assertOk()->assertSee('images/website/program-kids.jpg');
+        $this->get(route('portal.aulas-virtuales.show', $cerrada))->assertOk()->assertSee('#13678A');
+        $this->get(route('portal.aulas-virtuales.show', $archivada))->assertOk()->assertSee('Grupo histórico')->assertSee('Docente9152')->assertDontSee('Ver grupo académico');
+
+        $this->assertFalse(AulaVirtual::query()->where('grupo_id', $pendienteContexto['grupo']->id)->exists());
+        $activa->update(['estado' => 'preparacion', 'activada_at' => null]);
+        $this->post($sincronizar)->assertRedirect($index)->assertSessionHas('success', 'Sincronización completada. Aulas creadas: 1. Estados actualizados: 1.');
+        $creada = AulaVirtual::query()->where('grupo_id', $pendienteContexto['grupo']->id)->firstOrFail();
+        $this->assertSame('preparacion', $creada->estado);
+        $this->assertSame('activa', $activa->fresh()->estado);
+        $this->assertFalse(AulaVirtual::query()->where('grupo_id', $invalidoContexto['grupo']->id)->exists());
+        $this->post($sincronizar)->assertRedirect($index)->assertSessionHas('success', 'Sincronización completada. Aulas creadas: 0. Estados actualizados: 0.');
+        $this->assertSame(1, AulaVirtual::query()->where('grupo_id', $pendienteContexto['grupo']->id)->count());
+
+        $this->autenticarCampus($admin)->get(route('campus.aulas.show', $activa))->assertForbidden();
+        $this->get(route('campus.aulas.portada.archivo', [$activa, $archivo->id]))->assertForbidden();
+        $this->post(route('campus.aulas.evaluaciones.iniciar', [$activa, $quiz]))->assertForbidden();
+        foreach ([$docente['user'], $estudiante['user']] as $noAdmin) {
+            $this->actingAs($noAdmin, 'web')->withSession(['password_hash_web' => $noAdmin->getAuthPassword()]);
+            $this->get($index)->assertForbidden();
+            $this->get(route('portal.aulas-virtuales.show', $activa))->assertForbidden();
+            $this->post($sincronizar)->assertForbidden();
+        }
+    }
+
+    public function test_supervision_administrativa_pagina_y_conserva_los_filtros(): void
+    {
+        $contexto = $this->crearContextoAcademico('2031-07-01', '2031-09-30', '2031-06-30');
+        $docente = $this->crearDocenteConUsuario('9158');
+        $admin = $this->crearUsuario($this->crearPersona('AdministracionPaginacion'), 'EDMA-ADM-2099-9159', 'Administrador');
+        $crear = $this->app->make(CrearAulaVirtualService::class);
+        $valores = $contexto['grupo']->only(['nivel_id', 'periodo_academico_id', 'modalidad', 'cupo_minimo', 'cupo_maximo', 'fecha_inicio', 'fecha_fin', 'estado']);
+        for ($numero = 1; $numero <= 16; $numero++) {
+            $grupo = Grupo::query()->create(array_merge($valores, ['codigo' => 'G'.$this->prefix.'P'.$numero, 'nombre' => 'Supervisión paginada '.$numero]));
+            $this->crearAsignacion($docente['docente_id'], $grupo->id, true);
+            $this->assertNotNull($crear->ejecutar($grupo));
+        }
+        $this->actingAs($admin, 'web')->withSession(['password_hash_web' => $admin->getAuthPassword()]);
+        $filtros = ['buscar' => 'Supervisión paginada', 'estado' => 'preparacion'];
+        $primera = $this->get(route('portal.aulas-virtuales.index', $filtros))->assertOk()->viewData('aulas');
+        $this->assertSame(16, $primera->total());
+        $this->assertCount(15, $primera->items());
+        $this->assertStringContainsString('estado=preparacion', $primera->nextPageUrl());
+        $segunda = $this->get(route('portal.aulas-virtuales.index', array_merge($filtros, ['page' => 2])))->assertOk()->viewData('aulas');
+        $this->assertCount(1, $segunda->items());
+        $this->assertSame(16, $segunda->total());
+        $this->assertFalse($primera->getCollection()->contains('id', $segunda->first()->id));
+    }
+
+    public function test_personalizacion_portadas_persistencia_vistas_archivos_y_autorizacion(): void
+    {
+        Storage::fake('local');
+        $contexto = $this->crearContextoAcademico('2031-06-01', '2031-08-31', '2031-05-31');
+        $externo = $this->crearContextoAcademico('2031-06-01', '2031-08-31', '2031-05-31');
+        $docente = $this->crearDocenteConUsuario('9161');
+        $otroDocente = $this->crearDocenteConUsuario('9162');
+        $estudiante = $this->crearEstudianteConUsuario('9163', $contexto['nivel_id']);
+        $otroEstudiante = $this->crearEstudianteConUsuario('9164', $externo['nivel_id']);
+        $this->crearAsignacion($docente['docente_id'], $contexto['grupo']->id, true);
+        $this->crearAsignacion($otroDocente['docente_id'], $externo['grupo']->id, true);
+        $this->crearMatricula($estudiante['estudiante_id'], $contexto['grupo']->id, 'activa');
+        $this->crearMatricula($otroEstudiante['estudiante_id'], $externo['grupo']->id, 'activa');
+        $crear = $this->app->make(CrearAulaVirtualService::class);
+        $aula = $crear->ejecutar($contexto['grupo']);
+        $ajena = $crear->ejecutar($externo['grupo']);
+        $url = route('campus.aulas.portada.update', $aula);
+        $detalle = route('campus.aulas.show', $aula);
+        $this->autenticarCampus($docente['user'])->get($detalle)->assertOk()->assertSee('Personalizar aula')->assertSee('Restaurar apariencia automática');
+        $this->get(route('campus.aulas'))->assertOk()->assertSee('images/website/program-adults.jpg');
+        $this->from($detalle)->put($url, ['seleccion' => 'institucional:ingles_ninos'])->assertRedirect($detalle)->assertSessionHasNoErrors();
+        $this->assertSame('ingles_ninos', $aula->fresh()->portada_clave);
+        $this->get(route('campus.inicio'))->assertOk()->assertSee('images/website/program-kids.jpg');
+        $this->get(route('campus.aulas.contenidos', $aula))->assertOk()->assertSee('campus-classroom-header--personalizado');
+        $this->from($detalle)->put($url, ['seleccion' => 'color:#13678A'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('#13678A', $aula->fresh()->portada_color);
+        $this->assertNull($aula->fresh()->portada_clave);
+        $this->autenticarCampus($estudiante['user'])->get(route('campus.inicio'))->assertOk()->assertSee('background-color: #13678A');
+        $this->get(route('campus.aulas'))->assertOk()->assertSee('background-color: #13678A');
+        $this->get($detalle)->assertOk()->assertSee('--campus-classroom-color: #13678A')->assertDontSee('Personalizar aula');
+        $this->put($url, ['seleccion' => 'predeterminada'])->assertForbidden();
+        $this->autenticarCampus($otroDocente['user'])->put($url, ['seleccion' => 'predeterminada'])->assertForbidden();
+
+        $this->autenticarCampus($docente['user']);
+        $this->from($detalle)->put($url, ['seleccion' => 'color:#FFFFFF'])->assertSessionHasErrors('seleccion', null, 'portada');
+        $this->from($detalle)->put($url, ['seleccion' => 'institucional:ajena'])->assertSessionHasErrors('seleccion', null, 'portada');
+        $this->from($detalle)->put($url, ['seleccion' => 'personalizada', 'portada_archivo_id' => 123])->assertSessionHasErrors('portada_archivo_id', null, 'portada');
+        $this->from($detalle)->put($url, ['seleccion' => 'personalizada'])->assertSessionHasErrors('imagen', null, 'portada');
+        $svg = UploadedFile::fake()->createWithContent('invalida.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+        $this->from($detalle)->put($url, ['seleccion' => 'personalizada', 'imagen' => $svg])->assertSessionHasErrors('imagen', null, 'portada');
+        $pequena = UploadedFile::fake()->image('pequena.png', 10, 10);
+        $this->from($detalle)->put($url, ['seleccion' => 'personalizada', 'imagen' => $pequena])->assertSessionHasErrors('imagen', null, 'portada');
+        $this->assertSame('#13678A', $aula->fresh()->portada_color);
+        $this->assertSame([], Storage::disk('local')->allFiles('campus/'.$aula->id.'/portadas'));
+
+        $imagen = UploadedFile::fake()->image('portada.png', 640, 240);
+        $this->from($detalle)->put($url, ['seleccion' => 'personalizada', 'imagen' => $imagen])->assertRedirect()->assertSessionHasNoErrors();
+        $primera = $aula->fresh()->portadaArchivo;
+        $this->assertNotNull($primera);
+        $this->assertNull($aula->fresh()->portada_color);
+        $ruta = route('campus.aulas.portada.archivo', [$aula, $primera->id]);
+        Storage::disk('local')->assertExists($primera->ruta_archivo);
+        $this->get($detalle)->assertOk()->assertSee($ruta)->assertDontSee($primera->ruta_archivo);
+        $this->get($ruta)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->app->make(\App\Services\Campus\Archivos\GestionarArchivoPrivadoCampusService::class)->eliminarSiHuerfano($primera);
+        Storage::disk('local')->assertExists($primera->ruta_archivo);
+        $this->autenticarCampus($estudiante['user'])->get($ruta)->assertOk();
+        $this->get(route('campus.inicio'))->assertOk()->assertSee($ruta)->assertDontSee($primera->ruta_archivo);
+        $this->autenticarCampus($otroEstudiante['user'])->get($ruta)->assertForbidden();
+        $this->autenticarCampus($otroDocente['user'])->get($ruta)->assertForbidden();
+        $this->get(route('campus.aulas.portada.archivo', [$ajena, $primera->id]))->assertNotFound();
+
+        $this->autenticarCampus($docente['user']);
+        $this->from($detalle)->put($url, ['seleccion' => 'personalizada', 'imagen' => UploadedFile::fake()->image('segunda.jpg', 640, 240)])->assertRedirect()->assertSessionHasNoErrors();
+        $segunda = $aula->fresh()->portadaArchivo;
+        $this->assertNotSame($primera->id, $segunda->id);
+        $this->assertDatabaseMissing('aula_archivos', ['id' => $primera->id]);
+        Storage::disk('local')->assertMissing($primera->ruta_archivo);
+        $this->get($ruta)->assertNotFound();
+        $this->get(route('campus.aulas.portada.archivo', [$aula, $segunda->id]))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+
+        $contenido = $aula->secciones()->firstOrFail()->contenidos()->create(['tipo' => 'material', 'titulo' => 'Referencia conservada', 'orden' => 1, 'estado' => 'borrador', 'creado_por' => $docente['user']->id]);
+        $contenido->material()->create(['tipo_recurso' => 'imagen', 'archivo_id' => $segunda->id]);
+        $this->from($detalle)->put($url, ['seleccion' => 'predeterminada'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertNull($aula->fresh()->portada_archivo_id);
+        $this->assertDatabaseHas('aula_archivos', ['id' => $segunda->id]);
+        Storage::disk('local')->assertExists($segunda->ruta_archivo);
+        $this->get(route('campus.aulas'))->assertOk()->assertSee('images/website/program-adults.jpg');
+
+        $this->from($detalle)->put($url, ['seleccion' => 'personalizada', 'imagen' => UploadedFile::fake()->image('tercera.webp', 640, 240)])->assertRedirect()->assertSessionHasNoErrors();
+        $tercera = $aula->fresh()->portadaArchivo;
+        $this->get(route('campus.aulas.portada.archivo', [$aula, $tercera->id]))->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->from($detalle)->put($url, ['seleccion' => 'predeterminada'])->assertRedirect()->assertSessionHasNoErrors();
+        Storage::disk('local')->assertMissing($tercera->ruta_archivo);
+        $this->assertDatabaseMissing('aula_archivos', ['id' => $tercera->id]);
+        $this->from($detalle)->put($url, ['seleccion' => 'personalizada', 'imagen' => UploadedFile::fake()->image('ausente.png', 640, 240)])->assertRedirect()->assertSessionHasNoErrors();
+        $ausente = $aula->fresh()->portadaArchivo;
+        Storage::disk('local')->delete($ausente->ruta_archivo);
+        $this->get(route('campus.aulas'))->assertOk()->assertSee('images/website/program-adults.jpg');
+        $this->get(route('campus.aulas.portada.archivo', [$aula, $ausente->id]))->assertNotFound();
+        $this->from($detalle)->put($url, ['seleccion' => 'predeterminada'])->assertRedirect()->assertSessionHasNoErrors();
+
+        $aula->update(['estado' => 'cerrada', 'cerrada_at' => now(), 'acceso_estudiantes_hasta' => now()->addDay()]);
+        $this->get($detalle)->assertOk()->assertDontSee('Personalizar aula');
+        $this->put($url, ['seleccion' => 'color:#13678A'])->assertForbidden();
+        $this->assertSame('cerrada', $aula->fresh()->estado);
+    }
+
+    public function test_estructura_portadas_admite_modalidades_exclusivas_y_protege_referencias(): void
+    {
+        $contexto = $this->crearContextoAcademico('2031-07-01', '2031-09-30', '2031-06-30');
+        $docente = $this->crearDocenteConUsuario('9171');
+        $this->crearAsignacion($docente['docente_id'], $contexto['grupo']->id, true);
+        $aula = $this->app->make(CrearAulaVirtualService::class)->ejecutar($contexto['grupo']);
+        $predeterminada = ['portada_clave' => null, 'portada_color' => null, 'portada_archivo_id' => null];
+        $this->assertSame($predeterminada, $aula->only(array_keys($predeterminada)));
+        $this->autenticarCampus($docente['user'])->get(route('campus.aulas'))->assertOk()->assertSee('images/website/program-adults.jpg');
+
+        $archivo = \App\Models\AulaArchivo::query()->create([
+            'disco' => 'local', 'ruta_archivo' => "campus/{$aula->id}/portadas/{$this->prefix}-prueba.png",
+            'nombre_original' => 'portada-ficticia.png', 'extension' => 'png', 'mime_type' => 'image/png',
+            'tamano_bytes' => 128, 'estado' => 'disponible', 'subido_por' => $docente['user']->id,
+        ]);
+        $modalidades = [
+            $predeterminada,
+            array_replace($predeterminada, ['portada_clave' => 'ingles_adultos']),
+            array_replace($predeterminada, ['portada_color' => '#123456']),
+            array_replace($predeterminada, ['portada_archivo_id' => $archivo->id]),
+        ];
+        foreach ($modalidades as $modalidad) {
+            $aula->update($modalidad);
+            $this->assertSame($modalidad, $aula->fresh()->only(array_keys($predeterminada)));
+        }
+        $this->assertSame($archivo->id, $aula->portadaArchivo()->firstOrFail()->id);
+        $this->assertSame($aula->id, $archivo->aulasComoPortada()->firstOrFail()->id);
+
+        $inexistente = (int) \App\Models\AulaArchivo::query()->max('id') + 1;
+        $invalidas = [
+            [array_replace($predeterminada, ['portada_clave' => 'ingles_adultos', 'portada_color' => '#123456']), 3819],
+            [array_replace($predeterminada, ['portada_clave' => 'ingles_adultos', 'portada_archivo_id' => $archivo->id]), 3819],
+            [array_replace($predeterminada, ['portada_color' => '#123456', 'portada_archivo_id' => $archivo->id]), 3819],
+            [['portada_clave' => 'ingles_adultos', 'portada_color' => '#123456', 'portada_archivo_id' => $archivo->id], 3819],
+            [array_replace($predeterminada, ['portada_archivo_id' => $inexistente]), [1216, 1452]],
+        ];
+        foreach ($invalidas as [$modalidad, $codigo]) {
+            try {
+                $this->connection->table('aulas_virtuales')->where('id', $aula->id)->update($modalidad);
+                $this->fail('MySQL aceptó una configuración de portada inválida.');
+            } catch (QueryException $exception) {
+                $this->assertContains((int) $exception->errorInfo[1], (array) $codigo);
+            }
+            $this->assertSame($modalidades[3], $aula->fresh()->only(array_keys($predeterminada)));
+        }
+
+        $aula->update($predeterminada);
+        $this->assertSame($predeterminada, $aula->fresh()->only(array_keys($predeterminada)));
+        $this->assertNull($aula->portadaArchivo()->first());
+        $this->assertFalse($archivo->aulasComoPortada()->exists());
+        $this->autenticarCampus($docente['user'])->get(route('campus.aulas'))->assertOk()->assertSee('images/website/program-adults.jpg');
+    }
+
     public function test_creacion_automatica_idempotente_vincula_grupos_existentes_y_respeta_ciclo(): void
     {
         $contexto = $this->crearContextoAcademico('2031-06-01', '2031-08-31', '2031-05-31');
@@ -162,6 +453,7 @@ class CampusAulasInfraestructuraTest extends TestCase
         $origen = $crear->ejecutar($origenContexto['grupo']);
         $destino = $crear->ejecutar($destinoContexto['grupo']);
         $parcial = $crear->ejecutar($parcialContexto['grupo']);
+        $destino->update(['portada_color' => '#13678A']);
         $general = $origen->secciones()->firstOrFail();
         $unidad = $this->crearSeccion($origen, 'Unidad Listening', 'publicada', 2);
         $preexistente = $this->crearSeccion($destino, 'Unidad Listening', 'publicada', 2);
@@ -258,6 +550,7 @@ class CampusAulasInfraestructuraTest extends TestCase
         }
         $this->post(route('campus.aulas.contenidos.importar.store', $destino), $peticion)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(1, $destino->secciones()->where('titulo', 'Información general')->count());
+        $this->assertSame('#13678A', $destino->fresh()->portada_color);
         $this->assertSame('Unidad Listening', $preexistente->fresh()->titulo);
         $contenidos = $destino->secciones()->with('contenidos')->get()->flatMap->contenidos->keyBy('titulo');
         $this->assertCount(5, $contenidos);

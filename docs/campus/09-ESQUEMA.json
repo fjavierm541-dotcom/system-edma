@@ -1,12 +1,12 @@
 {
-  "version": "2026-12-17-r1",
-  "scope": "Campus EDMA; propuesta aprobada, no aplicada",
+  "version": "2026-12-22-r2",
+  "scope": "Campus EDMA; esquema aplicado en system_edma y system_edma_testing, incluida la ampliación 16.11 del 22-12-2026",
   "existing_table_count": 40,
   "existing_foreign_keys": 64,
   "server_version_in_dump": "8.0.30",
   "new_table_count": 42,
-  "new_table_column_count": 417,
-  "new_table_foreign_key_count": 90,
+  "new_table_column_count": 420,
+  "new_table_foreign_key_count": 91,
   "alter_existing": {
     "migration_order": 1,
     "table": "periodos_academicos",
@@ -17,6 +17,14 @@
       "default": "30"
     }
   },
+  "incremental_migrations": [
+    {
+      "migration_order": 44,
+      "table": "aulas_virtuales",
+      "migration": "2026_12_22_000044_add_portadas_to_aulas_virtuales_table.php",
+      "applied_date": "2026-12-22"
+    }
+  ],
   "tables": [
     {
       "block": "A",
@@ -92,6 +100,27 @@
           "nullable": true,
           "default": "NULL",
           "notes": "Laravel timestamps()"
+        },
+        {
+          "name": "portada_clave",
+          "type": "VARCHAR(50)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Clave del catálogo institucional autorizado"
+        },
+        {
+          "name": "portada_color",
+          "type": "CHAR(7)",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "Color hexadecimal #RRGGBB de la paleta autorizada"
+        },
+        {
+          "name": "portada_archivo_id",
+          "type": "BIGINT UNSIGNED",
+          "nullable": true,
+          "default": "NULL",
+          "notes": "FK hacia aula_archivos.id; archivo de portada privado del contexto del aula"
         }
       ],
       "foreign_keys": [
@@ -102,6 +131,15 @@
           "referenced_column": "id",
           "on_delete": "RESTRICT",
           "on_update": "CASCADE"
+        },
+        {
+          "name": "fk_c01_02",
+          "column": "portada_archivo_id",
+          "table": "aula_archivos",
+          "referenced_column": "id",
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "notes": "Acciones predeterminadas sin cláusulas explícitas; excepción aprobada por compatibilidad con ck_c01_01 en MySQL 8.0.30."
         }
       ],
       "unique": [
@@ -119,9 +157,22 @@
             "estado",
             "acceso_estudiantes_hasta"
           ]
+        },
+        {
+          "name": "ix_fk_c01_02",
+          "columns": [
+            "portada_archivo_id"
+          ]
         }
       ],
-      "rules": "Estados: preparacion, activa, cerrada, archivada. Una por grupo, creada automáticamente al asignar un docente autorizado a un grupo válido, incluso sin matrículas, o después del cierre de matrícula si existe matrícula activa. Creación anticipada administrativa excepcional. La activación exige inicio del grupo, cierre de matrícula y matrícula activa. Transiciones por servicio/scheduler idempotente. Las fechas registran los hitos reales; acceso_estudiantes_hasta se fija al cierre según dias_acceso_post_cierre del período. No retroceder estados de forma ordinaria. No acceso estudiantil durante preparación ni archivo.",
+      "checks": [
+        {
+          "name": "ck_c01_01",
+          "expression": "((portada_clave IS NOT NULL) + (portada_color IS NOT NULL) + (portada_archivo_id IS NOT NULL)) <= 1",
+          "enforced": true
+        }
+      ],
+      "rules": "Estados: preparacion, activa, cerrada, archivada. Una por grupo, creada automáticamente al asignar un docente autorizado a un grupo válido, incluso sin matrículas, o después del cierre de matrícula si existe matrícula activa. Creación anticipada administrativa excepcional. La activación exige inicio del grupo, cierre de matrícula y matrícula activa. Transiciones por servicio/scheduler idempotente. Las fechas registran los hitos reales; acceso_estudiantes_hasta se fija al cierre según dias_acceso_post_cierre del período. No retroceder estados de forma ordinaria. No acceso estudiantil durante preparación ni archivo. Personalización 16.11: las tres columnas NULL representan la apariencia automática; CHECK permite una modalidad como máximo. Validar catálogo y paleta, vincular archivo nuevo privado disponible del contexto autorizado, editar solo por docente vigente en preparación o activa, conservar H04 y H05. Infraestructura, servicio e interfaz implementados.",
       "model": "AulaVirtual"
     },
     {
@@ -472,7 +523,7 @@
           ]
         }
       ],
-      "rules": "Estado pendiente/disponible/rechazado. Solo disponible puede vincularse a material o evidencia confirmada. Ruta única e inmutable por disco. No blobs. Validar y almacenar de forma privada, no exponer rutas, no confiar en nombre/MIME cliente. SHA-256 opcional; no unicidad global ni deduplicación que revele archivos ajenos. Limpieza segura de huérfanos considerando todas las referencias, incluidos históricos.",
+      "rules": "Estado pendiente/disponible/rechazado. Solo disponible puede vincularse a material, evidencia confirmada o portada autorizada. Ruta única e inmutable por disco. No blobs. Validar y almacenar de forma privada, no exponer rutas, no confiar en nombre/MIME cliente. SHA-256 opcional; no unicidad global ni deduplicación que revele archivos ajenos. Limpieza segura de huérfanos considerando todas las referencias, incluidos históricos y aulasComoPortada. Para portadas validar MIME real, formato, tamaño, dimensiones y contexto autorizado; crear archivo nuevo, conservar anterior hasta confirmar la transacción y comprobar referencias antes de retirar. H05. Servicios de personalización y ajuste de limpieza implementados.",
       "model": "AulaArchivo"
     },
     {

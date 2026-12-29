@@ -735,6 +735,10 @@ Route::middleware([
                     ])
                     ->except('destroy');
 
+                Route::get('aulas-virtuales', [\App\Http\Controllers\Portal\AulaVirtualAdminController::class, 'index'])->name('aulas-virtuales.index');
+                Route::post('aulas-virtuales/sincronizar', [\App\Http\Controllers\Portal\AulaVirtualAdminController::class, 'sincronizar'])->name('aulas-virtuales.sincronizar');
+                Route::get('aulas-virtuales/{aulaVirtual}', [\App\Http\Controllers\Portal\AulaVirtualAdminController::class, 'show'])->name('aulas-virtuales.show');
+
 
                 /*
                 |--------------------------------------------------------------------------
@@ -1367,6 +1371,9 @@ Route::prefix('campus-edma')
 
                 Route::get('/aulas/{aulaVirtual}', [AulaCampusController::class, 'show'])
                     ->name('aulas.show');
+
+                Route::put('/aulas/{aulaVirtual}/portada', [\App\Http\Controllers\Campus\PortadaAulaCampusController::class, 'update'])->name('aulas.portada.update');
+                Route::get('/aulas/{aulaVirtual}/portada/{archivo}', [\App\Http\Controllers\Campus\PortadaAulaCampusController::class, 'archivo'])->whereNumber('archivo')->name('aulas.portada.archivo');
 
                 Route::get('/aulas/{aulaVirtual}/contenidos', [AulaCampusController::class, 'contenidos'])
                     ->name('aulas.contenidos');

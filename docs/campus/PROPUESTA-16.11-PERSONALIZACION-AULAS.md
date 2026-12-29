@@ -1,6 +1,6 @@
 # Propuesta estructural — 16.11 Personalización visual de aulas
 
-Fecha: 21-12-2026. **Pendiente de aprobación en Diseño de Base de Datos.**
+Fecha de propuesta: 21-12-2026. **Diseño aprobado y migración aplicada en `system_edma_testing` y `system_edma` el 22-12-2026.** La aprobación posterior que figura al final sustituye las restricciones de la propuesta original.
 
 ## Hallazgo
 
@@ -10,7 +10,7 @@ Actualmente `aula-card.blade.php` selecciona `program-kids.jpg` o `program-adult
 
 Se verificó el esquema real mediante consultas de solo lectura en `system_edma_testing` con la cuenta `edma_testing`, claves foráneas activas y acceso denegado a `system_edma`. Las columnas coinciden con el modelo, las migraciones y el inventario aprobado.
 
-## Cambio propuesto
+## Cambio propuesto inicialmente (21-12-2026)
 
 Una migración incremental sobre `aulas_virtuales` con tres columnas opcionales. No se requieren tablas adicionales.
 
@@ -36,4 +36,18 @@ Una migración incremental sobre `aulas_virtuales` con tres columnas opcionales.
 
 Validar en `system_edma_testing` persistencia y exclusividad de los tres modos, recuperación de la apariencia automática, sustitución de archivos, aislamiento, acceso por rol y estado del aula y renderizado en los componentes compartidos.
 
-La propuesta está documentada para revisión estructural. El esquema vigente no ha sido modificado y no se ha iniciado la implementación de la interfaz ni de los servicios de personalización.
+## Diseño aprobado y validación estructural (22-12-2026)
+
+Se aprobó una única migración incremental `2026_12_22_000044_add_portadas_to_aulas_virtuales_table.php` con las tres columnas indicadas, `ix_fk_c01_02` no único, `fk_c01_02` con acciones NO ACTION predeterminadas al eliminar y actualizar, y `ck_c01_01` para admitir un máximo de una columna de portada no nula. Esta decisión sustituye el índice UNIQUE y las acciones referenciales planteados originalmente. Se añadieron `AulaVirtual::portadaArchivo()` y `AulaArchivo::aulasComoPortada()`.
+
+MySQL 8.0.30 aceptó la migración en `system_edma_testing` mediante `edma_testing`; se verificaron las restricciones y 2 pruebas focalizadas con 95 aserciones satisfactorias. Los recuentos son 82 tablas, 87 migraciones, 13 columnas de aula, 420 columnas del Campus, 91 FK, 89 índices secundarios no únicos y 67 CHECK. Existen además 29 índices secundarios únicos. La base de pruebas tenía cero aulas persistentes antes y después de la validación.
+
+## Aplicación en desarrollo (22-12-2026)
+
+Con autorización expresa, conexión confirmada a `system_edma` y respaldo previo `storage/app/backups/system_edma-antes-16.11-20261222-113320.sql`, se ejecutó exclusivamente la migración #44. `migrate:status` confirmó que era la única pendiente y después no quedaron migraciones pendientes. Los recuentos estructurales coinciden con los de pruebas. Se conservan las 82 tablas y los recuentos de datos (solo aumentó `migrations`); las dos aulas preexistentes mantienen sus diez atributos originales y los tres campos nuevos en NULL. Se verificó la integridad de los archivos de entorno por SHA-256. El inventario definitivo se actualizó.
+
+La implementación funcional de la personalización, incluidas las validaciones, las descargas contextuales H05 y la comprobación de relaciones de portada al limpiar huérfanos, continúa pendiente.
+
+## Implementación funcional (22-12-2026)
+
+Se habilitaron las cuatro modalidades mediante el modal del encabezado, el catálogo local, la resolución compartida en tarjetas y las rutas contextuales privadas. Se implementaron las validaciones de imagen (JPEG, PNG, WebP, hasta 3 MiB, dimensiones y MIME real), la gestión transaccional y la comprobación de referencias de portada en el servicio de limpieza. La importación de contenidos conserva la apariencia del destino. Se verificaron 6 pruebas, 486 aserciones y el renderizado en Chrome de escritorio y móvil. La estructura aprobada permanece vigente.

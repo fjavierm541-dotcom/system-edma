@@ -9,10 +9,10 @@
 
     <section class="campus-module-panel">
         <div class="campus-sections__heading">
-            <div><span class="campus-welcome__eyebrow">Trabajo académico</span><h2>Exámenes y quices</h2><p>Evaluaciones con tiempo e intentos controlados desde el servidor.</p></div>
+            <div><span class="campus-welcome__eyebrow">Trabajo académico</span><h2>Evaluaciones</h2><p>Consulta las evaluaciones y sus condiciones de disponibilidad.</p></div>
             <div class="campus-inline-actions">
                 <a class="btn btn-light" href="{{ route('campus.aulas.tareas', $aula) }}">Tareas</a>
-                @if($puedeGestionar)<a class="campus-sections__create" href="{{ route('campus.aulas.evaluaciones.crear', $aula) }}"><i class="bi bi-plus-lg"></i> Nueva evaluación</a>@endif
+                @if($puedeGestionar)<a class="campus-sections__create" href="{{ route('campus.aulas.evaluaciones.crear', $aula) }}"><i class="bi bi-plus-lg"></i> Crear evaluación</a>@endif
             </div>
         </div>
         <div class="campus-resource-grid">

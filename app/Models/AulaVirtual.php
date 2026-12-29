@@ -18,6 +18,9 @@ class AulaVirtual extends Model
         'cerrada_at',
         'acceso_estudiantes_hasta',
         'archivada_at',
+        'portada_clave',
+        'portada_color',
+        'portada_archivo_id',
     ];
 
     protected $casts = [
@@ -30,6 +33,11 @@ class AulaVirtual extends Model
     public function grupo(): BelongsTo
     {
         return $this->belongsTo(Grupo::class, 'grupo_id');
+    }
+
+    public function portadaArchivo(): BelongsTo
+    {
+        return $this->belongsTo(AulaArchivo::class, 'portada_archivo_id');
     }
 
     /**

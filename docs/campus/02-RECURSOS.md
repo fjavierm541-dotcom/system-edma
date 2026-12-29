@@ -32,7 +32,9 @@ Modelo: `AulaArchivo`; migración: `create_aula_archivos_table`.
 - INDEX `ix_c04_02` (sha256).
 - INDEX `ix_fk_c04_01` (subido_por).
 
-**Reglas:** Estado pendiente/disponible/rechazado. Solo disponible puede vincularse a material o evidencia confirmada. Ruta única e inmutable por disco. No blobs. Validar y almacenar de forma privada, no exponer rutas, no confiar en nombre/MIME cliente. SHA-256 opcional; no unicidad global ni deduplicación que revele archivos ajenos. Limpieza segura de huérfanos considerando todas las referencias, incluidos históricos.
+**Reglas:** Estado pendiente/disponible/rechazado. Solo disponible puede vincularse a material, evidencia confirmada o imagen de portada autorizada. Ruta única e inmutable por disco. No blobs. Validar y almacenar de forma privada, no exponer rutas, no confiar en nombre/MIME cliente. SHA-256 opcional; no unicidad global ni deduplicación que revele archivos ajenos. Limpieza segura de huérfanos considerando todas las referencias, incluidos históricos.
+
+**Ampliación 16.11 (22-12-2026):** `AulaArchivo::aulasComoPortada()` es la relación inversa de `aulas_virtuales.portada_archivo_id`; la FK `fk_c01_02` usa NO ACTION predeterminadas por compatibilidad con `ck_c01_01`. El servicio implementado valida formato, MIME real, tamaño y dimensiones, crea un archivo privado del contexto correspondiente y controla la consulta mediante autorización del aula (H05). El reemplazo y la restauración conservan el archivo anterior hasta confirmar la transacción. La limpieza de huérfanos comprueba también las referencias de portadas y bloquea el registro antes de retirar archivos. No se aceptan IDs arbitrarios ni se sobrescriben bytes existentes.
 
 ### 06. `aula_materiales`
 Modelo: `AulaMaterial`; migración: `create_aula_materiales_table`.

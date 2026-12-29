@@ -17,7 +17,7 @@
         @endif
         <section class="campus-module-panel">
             <div class="campus-sections__heading">
-                <div><span class="campus-welcome__eyebrow">Borrador</span><h2>{{ $evaluacion ? 'Editar evaluación' : 'Nueva evaluación' }}</h2></div>
+                <div><span class="campus-welcome__eyebrow">Borrador</span><h2>{{ $evaluacion ? 'Editar evaluación' : 'Crear evaluación' }}</h2></div>
                 <a class="btn btn-light" href="{{ route('campus.aulas.evaluaciones', $aula) }}">Volver</a>
             </div>
             <div class="campus-form-grid">
