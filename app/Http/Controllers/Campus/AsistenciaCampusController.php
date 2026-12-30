@@ -40,6 +40,31 @@ class AsistenciaCampusController extends Controller
         ]);
     }
 
+    public function generar(Request $request, AulaVirtual $aulaVirtual, \App\Services\Campus\Asistencia\GenerarSesionesService $servicio): View|RedirectResponse
+    {
+        $actor = $this->autorizarGestion($request, $aulaVirtual);
+        $datos = $request->validate([
+            'desde' => ['required', 'date_format:Y-m-d'],
+            'hasta' => ['required', 'date_format:Y-m-d', 'after_or_equal:desde'],
+            'accion' => ['required', 'in:consultar,confirmar'],
+            'sesiones' => ['required_if:accion,confirmar', 'array', 'max:900'],
+            'sesiones.*' => ['string', 'regex:/^\d{14}-\d{14}$/'],
+        ]);
+        if ($datos['accion'] === 'confirmar') {
+            $total = $servicio->confirmar($aulaVirtual, $actor, $datos);
+
+            return redirect()->route('campus.aulas.asistencia', $aulaVirtual)
+                ->with('success', "Sesiones creadas: $total. Se omitieron los horarios ocupados o que cambiaron.");
+        }
+
+        $this->cargarAula($aulaVirtual);
+
+        return view('campus.aulas.asistencia.generar', [
+            'aula' => $aulaVirtual, 'datos' => $datos,
+            'opciones' => collect($servicio->proponer($aulaVirtual, $actor, $datos)),
+        ]);
+    }
+
     public function store(Request $request, AulaVirtual $aulaVirtual, GestionarAsistenciaCampusService $servicio): RedirectResponse
     {
         $user = $this->autorizarGestion($request, $aulaVirtual);

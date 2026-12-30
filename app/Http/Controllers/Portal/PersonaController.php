@@ -11,7 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
+use App\Services\Portal\ArchivoPortal;
 use Illuminate\View\View;
 use Throwable;
 
@@ -84,9 +84,7 @@ class PersonaController extends Controller
 
         try {
             if ($request->hasFile('foto_perfil')) {
-                $rutaFoto = $request
-                    ->file('foto_perfil')
-                    ->store('personas/fotografias', 'public');
+                $rutaFoto = ArchivoPortal::Fotografia->guardar($request->file('foto_perfil'), 'personas/fotografias');
 
                 $datos['foto_perfil'] = $rutaFoto;
             }
@@ -104,9 +102,7 @@ class PersonaController extends Controller
                     'La persona fue registrada correctamente.'
                 );
         } catch (Throwable $exception) {
-            if ($rutaFoto) {
-                Storage::disk('public')->delete($rutaFoto);
-            }
+            ArchivoPortal::Fotografia->descartarCarga($rutaFoto);
 
             Log::error('Error al registrar una persona.', [
                 'exception' => $exception,
@@ -175,25 +171,24 @@ class PersonaController extends Controller
 
         try {
             if ($request->hasFile('foto_perfil')) {
-                $fotoNueva = $request
-                    ->file('foto_perfil')
-                    ->store('personas/fotografias', 'public');
+                $fotoNueva = ArchivoPortal::Fotografia->guardar($request->file('foto_perfil'), 'personas/fotografias');
 
                 $datos['foto_perfil'] = $fotoNueva;
             } elseif ($eliminarFoto) {
                 $datos['foto_perfil'] = null;
             }
 
-            DB::transaction(
-                fn () => $persona->update($datos)
-            );
+            DB::transaction(function () use ($persona, $datos, $fotoAnterior): void {
+                $actual = Persona::query()->lockForUpdate()->findOrFail($persona->id);
+                if (array_key_exists('foto_perfil', $datos) && $actual->foto_perfil !== $fotoAnterior) {
+                    throw new \RuntimeException('La fotografía cambió durante la edición.');
+                }
 
-            if (
-                ($fotoNueva || $eliminarFoto) &&
-                $fotoAnterior
-            ) {
-                Storage::disk('public')->delete($fotoAnterior);
-            }
+                // El archivo anterior se conserva para conciliación, incluso si era público.
+                if (! $actual->update($datos)) {
+                    throw new \RuntimeException('No se pudo actualizar la persona.');
+                }
+            });
 
             return redirect()
                 ->route('portal.personas.show', $persona)
@@ -202,9 +197,7 @@ class PersonaController extends Controller
                     'La información de la persona fue actualizada correctamente.'
                 );
         } catch (Throwable $exception) {
-            if ($fotoNueva) {
-                Storage::disk('public')->delete($fotoNueva);
-            }
+            ArchivoPortal::Fotografia->descartarCarga($fotoNueva);
 
             Log::error('Error al actualizar una persona.', [
                 'persona_id' => $persona->id,

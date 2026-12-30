@@ -19,7 +19,7 @@ class ReporteCampusController extends Controller
     {
         [$user, $datos] = $this->autorizarYValidar($request, $aulaVirtual);
         $tipo = $datos['tipo'] ?? 'calificaciones';
-        $reporte = $servicio->ejecutar($aulaVirtual, $user, $tipo, isset($datos['matricula']) ? (int) $datos['matricula'] : null);
+        $reporte = $servicio->ejecutar($aulaVirtual, $user, $tipo, isset($datos['matricula']) ? (int) $datos['matricula'] : null, $datos);
         $aulaVirtual->load(['grupoHistorico.nivelHistorico.programaHistorico', 'grupoHistorico.periodoAcademicoHistorico']);
 
         return view('campus.aulas.reportes.index', [
@@ -32,11 +32,30 @@ class ReporteCampusController extends Controller
         ]);
     }
 
-    public function exportar(Request $request, AulaVirtual $aulaVirtual, string $tipo, ConstruirReporteCampusService $servicio, ExportarCsvSeguroCampusService $csv): StreamedResponse
+    public function exportar(Request $request, AulaVirtual $aulaVirtual, string $tipo, ConstruirReporteCampusService $servicio, ExportarCsvSeguroCampusService $csv, \App\Services\Campus\Reportes\ExportarDocumentoService $documento, string $formato = 'csv'): StreamedResponse
     {
         $request->merge(['tipo' => $tipo]);
         [$user, $datos] = $this->autorizarYValidar($request, $aulaVirtual);
-        $reporte = $servicio->ejecutar($aulaVirtual, $user, $datos['tipo'], isset($datos['matricula']) ? (int) $datos['matricula'] : null);
+        $reporte = $servicio->ejecutar($aulaVirtual, $user, $datos['tipo'], isset($datos['matricula']) ? (int) $datos['matricula'] : null, $datos);
+        if ($formato !== 'csv') {
+            abort_unless($reporte['es_docente'] && in_array($tipo, ['calificaciones', 'asistencia'], true), 403);
+            $grupo = $aulaVirtual->grupoHistorico;
+            $responsables = $grupo->docentes()->where('activo', true)->with('docente.empleado.persona')->get()
+                ->map(fn ($asignacion) => $asignacion->docente?->empleado?->persona?->nombre_completo)->filter()->unique()->implode(', ');
+            $info = [
+                'EDMA · Campus' => $tipo === 'calificaciones' ? 'Calificaciones internas · Sin validez oficial' : 'Asistencia',
+                'Programa y nivel' => $grupo->nivelHistorico->programaHistorico->nombre.' · '.$grupo->nivelHistorico->nombre,
+                'Grupo y período' => $grupo->nombre.' · '.$grupo->periodoAcademicoHistorico->nombre,
+                'Docente' => $responsables ?: 'Sin asignación vigente',
+                'Generado' => now()->format('d/m/Y H:i'),
+            ];
+            if ($tipo === 'asistencia') {
+                $info['Intervalo'] = ($datos['desde'] ?? 'Inicio').' al '.($datos['hasta'] ?? 'Fin').' · Totales por estudiante en sesiones registradas';
+            }
+
+            return $documento->descargar("EDMA-$tipo-$aulaVirtual->id", $formato, $info, $reporte);
+        }
+
         $nombre = "campus-aula-{$aulaVirtual->id}-{$datos['tipo']}-".now()->format('Ymd-His').'.csv';
 
         return $csv->descargar($nombre, $reporte['columnas'], $reporte['filas']);
@@ -49,6 +68,8 @@ class ReporteCampusController extends Controller
         Gate::forUser($user)->authorize('view', $aula);
         $datos = $request->validate([
             'tipo' => ['nullable', Rule::in(['calificaciones', 'asistencia', 'tareas', 'evaluaciones'])],
+            'desde' => ['nullable', 'date_format:Y-m-d'],
+            'hasta' => ['nullable', 'date_format:Y-m-d', Rule::when($request->filled('desde'), 'after_or_equal:desde')],
             'matricula' => ['nullable', 'integer'],
         ]);
 

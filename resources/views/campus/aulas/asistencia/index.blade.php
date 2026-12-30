@@ -5,7 +5,23 @@
 @if(session('success'))<div class="alert alert-success campus-classroom-alert">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="alert alert-danger campus-classroom-alert">{{ $errors->first() }}</div>@endif
 <section class="campus-module-panel">
-    <div class="campus-sections__heading"><div><span class="campus-welcome__eyebrow">Seguimiento del aula</span><h2>Asistencia</h2><p>{{ $esDocente ? 'Registra y consulta las sesiones de clase.' : 'Consulta tu registro individual de asistencia.' }}</p></div>@if($puedeGestionar)<button class="campus-sections__create" data-bs-toggle="modal" data-bs-target="#nuevaSesion"><i class="bi bi-plus-lg"></i> Nueva sesión</button>@endif</div>
+    <div class="campus-sections__heading"><div><span class="campus-welcome__eyebrow">Seguimiento del aula</span><h2>Asistencia</h2><p>{{ $esDocente ? 'Registra y consulta las sesiones de clase.' : 'Consulta tu registro individual de asistencia.' }}</p></div>@if($puedeGestionar)
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#generar" aria-controls="generar" aria-expanded="false">Generar sesiones</button>
+            <button class="campus-sections__create" data-bs-toggle="modal" data-bs-target="#nuevaSesion"><i class="bi bi-plus-lg"></i> Nueva sesión</button>
+        </div>
+    @endif</div>
+    @if($puedeGestionar)
+        <form class="collapse mt-3" id="generar" method="post" action="{{ route('campus.aulas.asistencia.generar', $aula) }}">
+            @csrf
+            <div class="d-flex flex-wrap align-items-end gap-2">
+                @foreach(['desde'=>'Desde','hasta'=>'Hasta'] as $campo=>$titulo)
+                    <label>{{ $titulo }}<input class="form-control" type="date" name="{{ $campo }}" min="{{ $aula->grupoHistorico->fecha_inicio?->toDateString() }}" max="{{ $aula->grupoHistorico->fecha_fin?->toDateString() }}" required></label>
+                @endforeach
+                <button class="btn btn-primary" name="accion" value="consultar">Previsualizar</button>
+            </div>
+        </form>
+    @endif
     @if(!$esDocente && $resumen)
         <div class="campus-task-meta"><span>Sesiones registradas: {{ $resumen['sesiones'] }}</span><span>Presencias y tardanzas: {{ $resumen['presentes'] }}</span><span>Ausencias: {{ $resumen['ausencias'] }}</span>@if($resumen['porcentaje']!==null)<span>Asistencia: {{ $resumen['porcentaje'] }}%</span>@endif</div>
     @endif

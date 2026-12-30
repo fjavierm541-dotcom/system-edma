@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DocumentoPersona;
 use App\Models\Persona;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Storage;
+use App\Services\Portal\ArchivoPortal;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentoPersonaController extends Controller
@@ -26,23 +26,9 @@ class DocumentoPersonaController extends Controller
             $documento
         );
 
-        abort_unless(
-            Storage::disk('public')->exists(
-                $documento->ruta_archivo
-            ),
-            404,
-            'El archivo no se encuentra disponible.'
-        );
-
-        return Storage::disk('public')->response(
-            $documento->ruta_archivo,
-            $documento->nombre_original,
-            [
-                'Content-Disposition' =>
-                    'inline; filename="' .
-                    $documento->nombre_original .
-                    '"',
-            ]
+        return ArchivoPortal::Documento->responder(
+            $documento->ruta_archivo, $documento->nombre_original,
+            false, $persona->id, $documento->tamano_bytes
         );
     }
 
@@ -61,17 +47,9 @@ class DocumentoPersonaController extends Controller
             $documento
         );
 
-        abort_unless(
-            Storage::disk('public')->exists(
-                $documento->ruta_archivo
-            ),
-            404,
-            'El archivo no se encuentra disponible.'
-        );
-
-        return Storage::disk('public')->download(
-            $documento->ruta_archivo,
-            $documento->nombre_original
+        return ArchivoPortal::Documento->responder(
+            $documento->ruta_archivo, $documento->nombre_original,
+            true, $persona->id, $documento->tamano_bytes
         );
     }
 
@@ -126,6 +104,8 @@ class DocumentoPersonaController extends Controller
         Persona $persona,
         DocumentoPersona $documento
     ): void {
+        $usuario = auth('web')->user();
+        abort_unless($usuario?->activo && $usuario->tieneRolActivo('Administrador'), 403);
         abort_unless(
             $documento->persona_id ===
                 $persona->id,

@@ -1473,24 +1473,37 @@ class CampusAulasInfraestructuraTest extends TestCase
         $this->patch(route('campus.aulas.evaluaciones.estado', [$aula, $evaluacion]), ['estado' => 'publicado'])->assertRedirect();
         $servicio = $this->app->make(GestionarEvaluacionesCampusService::class);
         $matricula = \App\Models\Matricula::findOrFail($matriculaId);
+        $this->autenticarCampus($estudiante['user'])->get(route('campus.asignaciones'))->assertOk()
+            ->assertSee('data-asignaciones-pendientes="1"', false);
         $primero = $servicio->iniciar($aula, $evaluacion, $matricula);
+        $this->get(route('campus.asignaciones'))->assertOk()->assertSee('data-asignaciones-pendientes="1"', false);
         $servicio->finalizar($primero);
+        $this->get(route('campus.asignaciones'))->assertOk()->assertDontSee('data-asignaciones-pendientes', false);
+        $this->autenticarCampus($docente['user']);
         $segundo = $servicio->iniciar($aula, $evaluacion, $matricula);
         $ruta = route('campus.aulas.evaluaciones.show', [$aula, $evaluacion, 'revision' => 'pendientes']);
         $this->get($ruta)->assertOk()->assertSee('Intentos pendientes de revisión: 1')
+            ->assertSee('data-asignaciones-pendientes="1"', false)
             ->assertSee('Siguiente pendiente')->assertDontSee('revision-'.$segundo->id, false);
         $servicio->finalizar($segundo);
-        $this->get($ruta)->assertOk()->assertSee('Intentos pendientes de revisión: 2');
+        $this->get($ruta)->assertOk()->assertSee('Intentos pendientes de revisión: 2')
+            ->assertSee('data-asignaciones-pendientes="2"', false);
+        $otro = $this->crearDocenteConUsuario('9793');
+        $this->autenticarCampus($otro['user'])->get(route('campus.asignaciones'))->assertOk()
+            ->assertDontSee('data-asignaciones-pendientes', false)->assertDontSee('data-calendario-proximo', false);
+        $this->get($ruta)->assertForbidden();
+        $this->autenticarCampus($docente['user']);
         $url = fn ($intento) => route('campus.aulas.evaluaciones.calificar', [
             $aula, $evaluacion, $intento->preguntas()->firstOrFail(), 'revision' => 'pendientes',
         ]);
         $datos = ['puntos_obtenidos' => 0, 'motivo' => 'Respuesta sin desarrollar'];
         $this->from($ruta)->put($url($segundo), ['puntos_obtenidos' => 11] + $datos)->assertSessionHasErrors('puntos_obtenidos');
-        $this->get($ruta)->assertOk()->assertSee('Intentos pendientes de revisión: 2');
+        $this->get($ruta)->assertOk()->assertSee('Intentos pendientes de revisión: 2')
+            ->assertSee('data-asignaciones-pendientes="2"', false);
         $this->put($url($segundo), $datos)->assertRedirect($ruta.'#revision-'.$primero->id);
         $this->get($ruta)->assertOk()->assertSee('Intentos pendientes de revisión: 1');
         $this->put($url($primero), $datos)->assertRedirect($ruta.'#attempts-title');
-        $this->get($ruta)->assertOk()->assertSee('No quedan intentos pendientes')->assertDontSee('Guardar revisión');
+        $this->get($ruta)->assertOk()->assertSee('No quedan intentos pendientes')->assertDontSee('Guardar revisión')->assertDontSee('data-asignaciones-pendientes', false);
         $this->autenticarCampus($estudiante['user'])->put($url($primero), $datos)->assertForbidden();
         $this->get($ruta)->assertOk()->assertDontSee('Siguiente pendiente');
     }
@@ -1813,12 +1826,14 @@ class CampusAulasInfraestructuraTest extends TestCase
         $this->postJson($ruta, ['matricula_id' => $matricula, 'intentos_adicionales' => 1, 'motivo' => 'No autorizado'])->assertForbidden();
         $this->get(route('campus.calendario', ['mes' => '2031-07']))->assertOk()
             ->assertViewHas('eventos_mes', fn ($eventos) => ! $eventos->contains(fn ($evento) => $evento['titulo'] === 'Tarea excepción individual'));
+        $this->get(route('campus.asignaciones'))->assertOk()->assertDontSee('data-asignaciones-pendientes', false);
         $this->post(route('campus.aulas.tareas.entregar', [$aula, $tarea]), ['contenido_texto' => 'Late', 'enviar' => 1])->assertSessionHasErrors('entrega');
         $this->autenticarCampus($estudiante['user'])->get(route('campus.aulas.tareas.show', [$aula, $tarea]))
             ->assertOk()->assertSee('17/06/2031 18:00')->assertSee('Intentos: 3')->assertSee('Condiciones individuales autorizadas')->assertDontSee('Prórroga privada');
         $this->get(route('campus.aulas.tareas', $aula))->assertOk()->assertSee('05/07/2031 18:00')->assertSee('17/06/2031 18:00');
         $this->get(route('campus.asignaciones'))->assertOk()->assertSee('05/07/2031 18:00')->assertSee('Fecha límite individual: 17/06/2031 18:00');
-        $this->get(route('campus.calendario', ['mes' => '2031-06']))->assertOk()->assertSee('Fecha límite individual: Tarea excepción individual');
+        $this->get(route('campus.calendario', ['mes' => '2031-06']))->assertOk()->assertSee('Fecha límite individual: Tarea excepción individual')
+            ->assertSee('data-asignaciones-pendientes="1"', false)->assertSee('data-calendario-proximo', false);
         $this->get(route('campus.calendario', ['mes' => '2031-07']))->assertOk()
             ->assertViewHas('eventos_mes', fn ($eventos) => $eventos->contains(fn ($evento) => $evento['titulo'] === 'Tarea excepción individual' && $evento['fecha']->format('Y-m-d') === '2031-07-05'));
         $this->post(route('campus.aulas.tareas.entregar', [$aula, $tarea]), ['contenido_texto' => 'First answer', 'enviar' => 1])->assertRedirect();
@@ -1878,7 +1893,8 @@ class CampusAulasInfraestructuraTest extends TestCase
         $segunda = $evaluacion->excepciones()->orderByDesc('id')->firstOrFail();
         $this->get($detalle)->assertOk()->assertSee('Reposición individual')->assertSee('03/07/2031 18:00');
         $this->autenticarCampus($otro['user'])->get(route('campus.aulas.evaluaciones.show', [$aula, $evaluacion]))->assertOk()
-            ->assertSee('10 min')->assertDontSee('25 min')->assertDontSee('Reposición individual')->assertDontSee('Excepciones individuales');
+            ->assertSee('10 min')->assertDontSee('25 min')->assertDontSee('Reposición individual')->assertDontSee('Excepciones individuales')
+            ->assertDontSee('data-asignaciones-pendientes', false);
         $this->postJson($ruta, ['matricula_id' => $matricula, 'minutos_adicionales' => 1, 'motivo' => 'No autorizado'])->assertForbidden();
         $this->get(route('campus.calendario', ['mes' => '2031-07']))->assertOk()
             ->assertViewHas('eventos_mes', fn ($eventos) => ! $eventos->contains(fn ($evento) => $evento['titulo'] === 'Quiz excepción individual'));
@@ -1886,7 +1902,8 @@ class CampusAulasInfraestructuraTest extends TestCase
         $this->autenticarCampus($estudiante['user'])->get(route('campus.aulas.evaluaciones.show', [$aula, $evaluacion]))->assertOk()
             ->assertSee('25 min')->assertSee('03/07/2031 18:00')->assertSee('Condiciones individuales autorizadas');
         $this->get(route('campus.asignaciones'))->assertOk()->assertSee('03/07/2031 18:00')->assertSee('Apertura individual: 14/06/2031 08:00');
-        $this->get(route('campus.calendario', ['mes' => '2031-06']))->assertOk()->assertSee('Apertura individual: Quiz excepción individual');
+        $this->get(route('campus.calendario', ['mes' => '2031-06']))->assertOk()->assertSee('Apertura individual: Quiz excepción individual')
+            ->assertSee('data-asignaciones-pendientes="1"', false)->assertSee('data-calendario-proximo', false);
         $this->get(route('campus.calendario', ['mes' => '2031-07']))->assertOk()
             ->assertViewHas('eventos_mes', fn ($eventos) => $eventos->contains(fn ($evento) => $evento['titulo'] === 'Quiz excepción individual' && $evento['fecha']->format('Y-m-d') === '2031-07-03'));
         $this->post(route('campus.aulas.evaluaciones.iniciar', [$aula, $evaluacion]))->assertRedirect();
@@ -1984,6 +2001,19 @@ class CampusAulasInfraestructuraTest extends TestCase
         $this->crearMatricula($estudiante['estudiante_id'], $otroContexto['grupo']->id, 'activa');
         $otraAula = $this->app->make(CrearAulaVirtualService::class)->ejecutar($otroContexto['grupo']);
 
+        $turno = \App\Models\Horario::create([
+            'nombre'=>'EDMA '.uniqid(), 'hora_inicio'=>'08:00', 'hora_fin'=>'09:00',
+            'zona_horaria'=>config('app.timezone'), 'activo'=>true,
+        ]);
+        $contexto['grupo']->horarios()->create(['dia_semana'=>'lunes', 'horario_id'=>$turno->id]);
+        $ruta = route('campus.aulas.asistencia.generar', $aula);
+        $datos = ['desde'=>'2031-06-15','hasta'=>'2031-06-24','accion'=>'consultar'];
+        $this->autenticarCampus($estudiante['user'])->post($ruta,$datos)->assertForbidden();
+        $this->autenticarCampus($docente['user'])->post(route('campus.aulas.asistencia.generar',$otraAula),$datos)->assertForbidden();
+        $this->get(route('campus.aulas.asistencia', $aula))->assertOk()->assertSee('Generar sesiones');
+        $this->post($ruta, $datos)->assertOk()->assertSee('2031-06-16 08:00')->assertSee('2031-06-23 08:00');
+        $this->postJson($ruta, ['desde'=>'2031-05-01'] + $datos)->assertUnprocessable();
+
         $this->autenticarCampus($docente['user'])->post(route('campus.aulas.asistencia.store', $aula), [
             'inicio_at' => now()->format('Y-m-d H:i:s'), 'fin_at' => now()->addHour()->format('Y-m-d H:i:s'), 'observaciones' => 'Sesión focalizada',
         ])->assertRedirect();
@@ -1992,6 +2022,11 @@ class CampusAulasInfraestructuraTest extends TestCase
         $this->assertSame(1, $sesion->asistencias()->where('matricula_id', $matricula)->count());
         $this->get(route('campus.aulas.asistencia', $aula))
             ->assertOk()->assertSee('15/06/2031 10:00')->assertSee('5 estudiantes');
+        $this->get(route('campus.calendario'))->assertOk()
+            ->assertViewHas('eventos_mes', fn ($items) => $items->isEmpty())
+            ->assertViewHas('proximos', fn ($items) => $items->isEmpty())
+            ->assertDontSee('data-calendario-proximo', false)
+            ->assertDontSee('data-asignaciones-pendientes', false);
         $this->get(route('campus.aulas.asistencia.show', [$aula, $sesion]))
             ->assertOk()->assertSee('Guardar asistencia')->assertSee('Marcar pendientes como presentes')
             ->assertSee('resumenAsistencia')->assertSee('type="button" id="marcarPresentes"', false);
@@ -2006,6 +2041,15 @@ class CampusAulasInfraestructuraTest extends TestCase
             $this->assertDatabaseHas('aula_asistencias', ['id' => $id] + $fila);
         }
         $this->assertDatabaseHas('aula_historial_asistencias', ['aula_asistencia_id' => $asistencia->id, 'estado_anterior' => 'pendiente', 'estado_nuevo' => 'tardanza']);
+        $confirmar = ['accion'=>'confirmar', 'sesiones'=>['20310616080000-20310616090000']] + $datos;
+        $turno->update(['activo' => false]);
+        $this->post($ruta, $confirmar)->assertSessionHas('success', fn ($mensaje) => str_contains($mensaje, 'creadas: 0'));
+        $turno->update(['activo' => true]);
+        $this->post($ruta, $confirmar)->assertRedirect();
+        $this->post($ruta, $confirmar)->assertSessionHas('success', fn ($mensaje) => str_contains($mensaje, 'creadas: 0'));
+        $this->post($ruta, $datos)->assertOk()->assertSee('Ocupada');
+        $this->assertSame(2, AulaSesionClase::where('aula_virtual_id',$aula->id)->count());
+        $this->assertSame(5, AulaSesionClase::where('aula_virtual_id',$aula->id)->where('estado','programada')->firstOrFail()->asistencias()->where('estado','pendiente')->count());
         $this->get(route('campus.aulas.asistencia.show', [$otraAula, $sesion]))->assertForbidden();
         $this->autenticarCampus($estudiante['user'])
             ->get(route('campus.aulas.asistencia', $aula))
@@ -2073,27 +2117,59 @@ class CampusAulasInfraestructuraTest extends TestCase
         ])->assertRedirect();
 
         $evaluaciones = $this->app->make(GestionarEvaluacionesCampusService::class);
-        $evaluacion = $evaluaciones->guardar($aula, $seccion, $docente['user'], [
-            'titulo' => 'Quiz de calendario', 'descripcion' => 'Quiz publicado', 'categoria' => 'quiz',
-            'puntos_maximos' => 5, 'cierre_at' => '2031-06-22 16:00:00', 'duracion_minutos' => 10,
-            'intentos_maximos' => 1, 'metodo_calificacion_intentos' => 'mejor', 'navegacion' => 'libre', 'modo_resultados' => 'inmediato',
-        ]);
-        $evaluaciones->agregarPregunta($aula, $evaluacion, $docente['user'], [
-            'tipo' => 'verdadero_falso', 'enunciado' => 'Pregunta calendario', 'modo_calificacion' => 'automatica', 'puntos_maximos' => 5,
-            'opciones' => [['texto' => 'Verdadero', 'es_correcta' => true], ['texto' => 'Falso', 'es_correcta' => false]],
-        ]);
-        $evaluaciones->publicar($aula, $evaluacion);
+        foreach ([
+            ['quiz', 'Quiz de calendario', null],
+            ['examen', 'Examen de calendario', '2031-06-20 10:00:00'],
+            ['recuperacion', 'Actividad fuera de agenda', null],
+        ] as [$categoria, $titulo, $desde]) {
+            $evaluacion = $evaluaciones->guardar($aula, $seccion, $docente['user'], [
+                'titulo' => $titulo, 'descripcion' => 'Actividad programada', 'categoria' => $categoria,
+                'disponible_desde' => $desde,
+                'puntos_maximos' => 5, 'cierre_at' => '2031-06-22 16:00:00', 'duracion_minutos' => 10,
+                'intentos_maximos' => 1, 'metodo_calificacion_intentos' => 'mejor', 'navegacion' => 'libre', 'modo_resultados' => 'inmediato',
+            ]);
+            $evaluaciones->agregarPregunta($aula, $evaluacion, $docente['user'], [
+                'tipo' => 'verdadero_falso', 'enunciado' => 'Pregunta calendario', 'modo_calificacion' => 'automatica', 'puntos_maximos' => 5,
+                'opciones' => [['texto' => 'Verdadero', 'es_correcta' => true], ['texto' => 'Falso', 'es_correcta' => false]],
+            ]);
+            $evaluaciones->publicar($aula, $evaluacion);
+        }
         $sesion = $this->app->make(\App\Services\Campus\Asistencia\GestionarAsistenciaCampusService::class)->crearSesion($aula, $docente['user'], [
             'inicio_at' => '2031-06-18 08:00:00', 'fin_at' => '2031-06-18 09:00:00', 'observaciones' => 'Sesión de calendario',
         ]);
 
-        $this->get(route('campus.calendario', ['mes' => '2031-06']))->assertOk()->assertSee('Tarea privada calendario');
+        $this->get(route('campus.calendario', ['mes' => '2031-06']))->assertOk()->assertSee('Tarea privada calendario')->assertSee('Examen de calendario')->assertDontSee('Actividad fuera de agenda')
+            ->assertDontSee('Sesión de calendario')->assertDontSee('value="sesion"', false)
+            ->assertDontSee('data-asignaciones-pendientes', false)->assertSee('data-calendario-proximo', false);
+        $this->connection->flushQueryLog();
+        $this->connection->enableQueryLog();
         $this->autenticarCampus($estudiante['user'])->get(route('campus.calendario', ['mes' => '2031-06']))
-            ->assertOk()->assertSee('Tarea de calendario')->assertSee('Quiz de calendario')->assertSee('Sesión de calendario')->assertDontSee('Tarea privada calendario');
+            ->assertOk()->assertSee('Tarea de calendario')->assertSee('Quiz de calendario')->assertDontSee('Sesión de calendario')->assertDontSee('Tarea privada calendario')->assertDontSee('Actividad fuera de agenda')
+            ->assertSee('data-asignaciones-pendientes="3"', false)->assertSee('data-calendario-proximo', false)
+            ->assertSee('campus-calendar-legend')->assertDontSee('value="sesion"', false);
+        $consultas = collect($this->connection->getQueryLog())->pluck('query');
+        $this->connection->disableQueryLog();
+        foreach (['aula_tareas', 'aula_evaluaciones'] as $tabla) {
+            $this->assertCount(1, $consultas->filter(fn ($sql) => str_contains($sql, 'from `'.$tabla.'`')));
+        }
+        $this->assertFalse($consultas->contains(fn ($sql) => str_contains($sql, 'aula_sesiones_clase')));
+        $this->getJson(route('campus.calendario', ['tipo' => 'sesion']))->assertUnprocessable()->assertJsonValidationErrors('tipo');
+        $this->get(route('campus.calendario', ['mes' => '2031-06', 'tipo' => 'quiz', 'aula' => $aula->id]))
+            ->assertOk()->assertSee('Quiz de calendario')->assertDontSee('Tarea de calendario')
+            ->assertSee('data-asignaciones-pendientes="3"', false);
+        $this->get(route('campus.calendario', ['mes' => '2031-06', 'tipo' => 'examen']))
+            ->assertOk()->assertSee('Examen de calendario')->assertDontSee('Quiz de calendario')->assertDontSee('Tarea de calendario');
         $this->get(route('campus.calendario', ['mes' => '2031-06', 'tipo' => 'tarea']))
             ->assertOk()->assertSee('Tarea de calendario')->assertDontSee('Quiz de calendario')->assertDontSee('Sesión de calendario');
         $this->get(route('campus.calendario', ['mes' => '2031-06', 'aula' => 999999]))->assertForbidden();
         $this->assertSame($matricula, $sesion->asistencias()->value('matricula_id'));
+        $this->get(route('campus.inicio'))->assertOk()->assertSee('Quiz de calendario')
+            ->assertDontSee('Actividad fuera de agenda')->assertDontSee('Sesión de calendario');
+        Carbon::setTestNow('2031-06-20 11:00:00');
+        $this->get(route('campus.asignaciones'))->assertOk()->assertSee('data-asignaciones-pendientes="4"', false);
+        Carbon::setTestNow('2031-06-23 10:00:00');
+        $this->get(route('campus.calendario'))->assertOk()->assertDontSee('data-calendario-proximo', false)
+            ->assertDontSee('data-asignaciones-pendientes', false)->assertSee('No hay eventos próximos');
         $this->assertNull(AulaVirtual::query()->where('grupo_id', $otroContexto['grupo']->id)->first());
     }
 
@@ -2149,6 +2225,37 @@ class CampusAulasInfraestructuraTest extends TestCase
         $correcta = $respuesta->opciones->first(fn ($opcion) => $opcion->preguntaOpcion->getRawOriginal('es_correcta'));
         $evaluaciones->guardarRespuesta($intento, $respuesta, 0, null, [$correcta->aula_pregunta_opcion_id]);
         $evaluaciones->finalizar($intento);
+
+        foreach (['calificaciones', 'asistencia'] as $tipo) {
+            $url = route('campus.aulas.reportes.documento', [$aula, $tipo, 'xlsx', 'matricula' => $matriculaId]);
+            $this->get(route('campus.aulas.reportes', [$aula, 'tipo'=>$tipo]))->assertOk()->assertSee('Excel');
+            if ($tipo === 'asistencia') {
+                $this->get(route('campus.aulas.reportes', [$aula, 'tipo'=>'asistencia', 'hasta'=>'2031-06-18']))
+                    ->assertOk()->assertDontSee('<td>Presente</td>', false);
+            }
+            $tmp = tmpfile();
+            fwrite($tmp, $this->get($url)->assertOk()->streamedContent());
+            $zip = new \ZipArchive();
+            $this->assertTrue($zip->open(stream_get_meta_data($tmp)['uri']));
+            $xml = $zip->getFromName('xl/worksheets/sheet1.xml');
+            $this->assertStringContainsString('=2+2', $xml);
+            $this->assertStringNotContainsString('<f>', $xml);
+            $this->assertStringNotContainsString('EDMA-2099-9742', $xml);
+            $this->assertStringContainsString($tipo === 'asistencia' ? '<v>1</v>' : '<v>8.00</v>', $xml);
+            $zip->close();
+            fclose($tmp);
+            $pdf = $this->get(str_replace('.xlsx', '.pdf', $url))->assertOk()->streamedContent();
+            $this->assertStringStartsWith('%PDF-', $pdf);
+            preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $partes);
+            $texto = collect($partes[1])->map(fn ($parte) => @gzuncompress($parte) ?: $parte)->implode('');
+            $this->assertStringContainsString($tipo === 'asistencia' ? 'Presente' : 'Actividad de', $texto);
+            $this->assertStringNotContainsString('9742', $texto);
+            $this->assertStringContainsString('9741', $texto);
+            $this->assertStringContainsString('Docente', $texto);
+            $this->get(route('campus.aulas.reportes.documento', [$aula, $tipo, 'pdf', 'matricula'=>-1]))->assertForbidden();
+            $this->autenticarCampus($estudiante['user'])->get($url)->assertForbidden();
+            $this->autenticarCampus($docente['user']);
+        }
 
         $this->get(route('campus.aulas.reportes', [$aula, 'tipo' => 'tareas', 'matricula' => $otraMatriculaId]))
             ->assertOk()->assertSee('<td>EDMA-2099-9742</td>', false)->assertDontSee('<td>EDMA-2099-9741</td>', false);
@@ -2253,6 +2360,7 @@ class CampusAulasInfraestructuraTest extends TestCase
         $this->autenticarCampus($estudiante['user'])
             ->get(route('campus.asignaciones'))
             ->assertOk()->assertSee('Tarea integrada próxima')->assertSee('Quiz integrado próximo')->assertSee('Pendiente')
+            ->assertSee('data-asignaciones-pendientes="2"', false)->assertSee('data-calendario-proximo', false)
             ->assertDontSee('Tarea privada integrada');
         $this->get(route('campus.aulas.tareas', $aula))->assertOk()->assertSee('Tarea integrada próxima')
             ->assertSee('Quiz integrado próximo')->assertDontSee('Tarea privada integrada')->assertDontSee('Crear evaluación');
@@ -2264,11 +2372,13 @@ class CampusAulasInfraestructuraTest extends TestCase
             'contenido_texto' => 'Entrega integrada pendiente', 'enviar' => 1,
         ])->assertRedirect();
         $this->assertDatabaseHas('aula_tarea_entregas', ['matricula_id' => $matriculaId, 'aula_tarea_id' => $tarea->id]);
-        $this->get(route('campus.asignaciones'))->assertOk()->assertSee('En revisión');
+        $this->get(route('campus.asignaciones'))->assertOk()->assertSee('En revisión')
+            ->assertSee('data-asignaciones-pendientes="1"', false);
 
         $this->autenticarCampus($docente['user'])
             ->get(route('campus.inicio'))
             ->assertOk()->assertSee('Entregas pendientes de revisión')->assertSee('Tarea integrada próxima')
+            ->assertSee('data-asignaciones-pendientes="1"', false)
             ->assertSee('Anuncio integrado reciente')->assertSee(route('campus.aulas.contenidos', $aula).'#anuncio-'.$anuncio->id, false);
 
         $version = \App\Models\AulaTareaEntregaVersion::query()
@@ -2281,7 +2391,8 @@ class CampusAulasInfraestructuraTest extends TestCase
         $this->put(route('campus.aulas.tareas.calificar', [$aula, $version]), [
             'pendientes' => 1, 'puntos_obtenidos' => 9, 'retroalimentacion' => 'Buen trabajo.', 'motivo' => 'Revisión inicial',
         ])->assertRedirectContains('#intento-'.$version->id);
-        $this->get($revision)->assertOk()->assertSee('Entrega seleccionada')->assertSee('Revisada');
+        $this->get($revision)->assertOk()->assertSee('Entrega seleccionada')->assertSee('Revisada')
+            ->assertDontSee('data-asignaciones-pendientes', false);
         $this->get(route('campus.aulas.tareas.show', [$aula, $tarea, 'pendientes' => 1]))->assertOk()->assertDontSee('Entrega integrada pendiente');
         $this->autenticarCampus($estudiante['user'])->get($revision)->assertForbidden();
         $this

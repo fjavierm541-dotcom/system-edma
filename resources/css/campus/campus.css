@@ -42,11 +42,19 @@
 .campus-calendar-day time { display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; margin-bottom: .4rem; color: var(--campus-blue); font-weight: 800; }
 .campus-calendar-day.is-outside { background: #f7f8fa; opacity: .58; }
 .campus-calendar-day.is-today time { border-radius: 50%; background: var(--campus-blue); color: #fff; }
-.campus-calendar-event { display: block; margin: .25rem 0; padding: .32rem .42rem; border-left: 3px solid; border-radius: .3rem; background: #f4f7fb; color: var(--campus-blue); font-size: .72rem; line-height: 1.25; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.campus-calendar-event span { font-weight: 800; }
+.campus-calendar-event { display: block; margin: .25rem 0; padding: .32rem .42rem; border-left: 3px solid; border-radius: .3rem; background: #f4f7fb; color: var(--campus-blue); font-size: .72rem; line-height: 1.25; text-decoration: none; white-space: normal; overflow-wrap: anywhere; }
+.campus-calendar-event span { display: block; font-weight: 800; }
 .campus-calendar-event--tarea { border-color: #d4a72c; }
 .campus-calendar-event--evaluacion { border-color: #8b5cf6; }
-.campus-calendar-event--sesion { border-color: #15956f; }
+.campus-calendar-heading .campus-classroom-header__role {
+    color: var(--campus-primary);
+    background-color: #eaf1f8;
+}
+.campus-calendar-legend { display: flex; margin-top: 1rem; flex-wrap: wrap; gap: .5rem 1rem; padding: 0; list-style: none; font-size: .82rem; }
+.campus-calendar-legend li, .campus-calendar-upcoming__date[class*="campus-calendar-event--"] { border-left-width: 4px; border-left-style: solid; padding-left: .55rem; }
+.campus-calendar-legend i { margin-right: .15rem; }
+
+.campus-calendar-upcoming__item > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
 .campus-calendar-upcoming { display: grid; gap: .65rem; }
 .campus-calendar-upcoming__item { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; padding: .8rem 1rem; border: 1px solid rgba(19, 50, 89, .1); border-radius: .8rem; color: inherit; text-decoration: none; }
 .campus-calendar-upcoming__item:hover { border-color: rgba(201, 153, 47, .65); background: #fbfaf6; }
@@ -58,10 +66,16 @@
 .campus-report-table thead th { color: var(--campus-blue); white-space: nowrap; }
 
 @media (max-width: 767.98px) {
+    .campus-calendar-heading { flex-direction: column; align-items: flex-start; gap: .8rem; }
+    .campus-calendar-toolbar { gap: .5rem; }
+    .campus-calendar-toolbar h2 { min-width: 0; flex: 1; font-size: 1.1rem; }
+    .campus-calendar-day > time { width: auto; padding: 0 .45rem; border-radius: .4rem; }
     .campus-calendar-weekdays { display: none; }
     .campus-calendar-grid { grid-template-columns: 1fr; gap: .5rem; }
     .campus-calendar-day { min-height: auto; border-radius: .7rem; }
-    .campus-calendar-day.is-outside { display: none; }
+    .campus-calendar-day.is-outside, .campus-calendar-day:not(:has(.campus-calendar-event)):not(.is-today) { display: none; }
+    .campus-calendar-filters input { min-width: 0; width: 100%; }
+    .campus-calendar-upcoming__item { gap: .65rem; padding: .65rem; }
     .campus-calendar-filters { display: grid; grid-template-columns: 1fr; }
     .campus-calendar-filters label { min-width: 0; }
 }
@@ -139,6 +153,27 @@ body.campus-body {
 .campus-navigation { position: relative; flex: 1; overflow: auto; padding: 26px 14px; }
 .campus-navigation__label { display: block; margin: 0 12px 10px; color: rgba(255, 255, 255, 0.45); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
 .campus-navigation__link { position: relative; display: flex; min-height: 48px; align-items: center; gap: 13px; margin: 4px 0; padding: 11px 13px; border-radius: 11px; color: rgba(255, 255, 255, 0.76); font-size: 0.9rem; font-weight: 600; text-decoration: none; transition: background var(--campus-transition), color var(--campus-transition), transform var(--campus-transition); }
+.campus-nav-activity {
+    margin-left: auto;
+    min-width: 1.35rem;
+    padding: .2rem .38rem;
+    border-radius: 1rem;
+    background: #f3ce71;
+    color: #0b2e51;
+    text-align: center;
+    font-size: .74rem;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+}
+.campus-nav-activity--dot { min-width: 0; width: .55rem; height: .55rem; padding: 0; }
+.campus-shell.sidebar-collapsed .campus-nav-activity {
+    position: absolute;
+    top: 2px;
+    right: 0;
+}
+@media (min-width: 768px) and (max-width: 1199.98px) {
+    .campus-nav-activity { position: absolute; top: 2px; right: 0; }
+}
 .campus-navigation__link i { width: 21px; flex: 0 0 21px; color: rgba(255, 255, 255, 0.65); font-size: 1.08rem; text-align: center; }
 .campus-navigation__link:hover { background: rgba(255, 255, 255, 0.08); color: #fff; transform: translateX(2px); }
 .campus-navigation__link.active { background: rgba(255, 255, 255, 0.12); color: #fff; }

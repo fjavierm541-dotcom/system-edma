@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use App\Models\ComprobantePago;
-use Illuminate\Support\Facades\Storage;
+use App\Services\Portal\ArchivoPortal;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Http\RedirectResponse;
 use App\Services\Solicitudes\AprobarSolicitudInscripcionService;
@@ -346,6 +346,8 @@ public function rechazar(
             SolicitudInscripcion $solicitud,
             ComprobantePago $comprobante
         ): StreamedResponse {
+            $usuario = auth('web')->user();
+            abort_unless($usuario?->activo && $usuario->tieneRolActivo('Administrador'), 403);
             $pertenece = $solicitud
                 ->pagos()
                 ->whereHas(
@@ -357,27 +359,9 @@ public function rechazar(
 
             abort_unless($pertenece, 404);
 
-            abort_unless(
-                Storage::disk('public')
-                    ->exists($comprobante->ruta_archivo),
-                404
-            );
-
-            return Storage::disk('public')->response(
-                $comprobante->ruta_archivo,
-                $comprobante->nombre_original,
-                [
-                    'Content-Type' =>
-                        $comprobante->mime_type
-                            ?: 'application/octet-stream',
-
-                    'Content-Disposition' =>
-                        'inline; filename="' .
-                        addslashes(
-                            $comprobante->nombre_original
-                        ) .
-                        '"',
-                ]
+            return ArchivoPortal::Comprobante->responder(
+                $comprobante->ruta_archivo, $comprobante->nombre_original,
+                bytes: $comprobante->tamano_bytes
             );
         }
 }

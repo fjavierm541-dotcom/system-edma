@@ -40,6 +40,7 @@ class ObtenerAsignacionesCampusService
                 ->when($tipo, fn ($items) => $items->filter(fn ($item) =>
                     $item['tipo'] === $tipo || $item['categoria'] === $tipo
                 ))
+                ->when(filled($buscar), fn ($items) => $items->filter(fn ($item) =>
                     str($item['titulo'])->contains(trim($buscar), true)
                 ))->values();
         }
@@ -76,7 +77,8 @@ class ObtenerAsignacionesCampusService
                 ->when(! $esDocente, fn ($query) => $query->with([
                     'modalidades',
                     'entregas' => fn ($entregas) => $entregas->whereIn('matricula_id', $matriculaIds),
-                    'entregas.versiones', 'entregas.excepciones',
+                    'entregas.versiones:id,aula_tarea_entrega_id,numero_intento,estado,calificada_at,devuelta_at',
+                    'entregas.excepciones',
                 ]))
                 ->get()
                 ->each(function (AulaTarea $tarea) use ($asignaciones, $mapa, $matriculas, $esDocente): void {
@@ -113,6 +115,7 @@ class ObtenerAsignacionesCampusService
                 ->with('actividad.contenido.seccion')
                 ->when(! $esDocente, fn ($query) => $query->with([
                     'intentos' => fn ($intentos) => $intentos->whereIn('matricula_id', $matriculaIds)
+                        ->select(['id', 'aula_evaluacion_id', 'matricula_id', 'estado', 'numero_intento', 'vence_at'])
                         ->withExists(['preguntas', 'preguntas as sin_revisar' => fn ($q) => $q->whereNull('puntos_obtenidos')]),
                     'excepciones' => fn ($excepciones) => $excepciones->whereIn('matricula_id', $matriculaIds)->whereNull('revocado_at'),
                 ]))
@@ -152,8 +155,8 @@ class ObtenerAsignacionesCampusService
     {
         $intentos = $evaluacion->intentos->where('matricula_id', $matriculaId);
         $activo = $intentos->firstWhere('estado', 'en_curso');
-        if ($activo && now()->lt($activo->vence_at)) {
-            return true;
+        if ($activo) {
+            return now()->lt($activo->vence_at);
         }
 
         // Una repetición opcional después del envío no es trabajo pendiente.

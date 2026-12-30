@@ -109,27 +109,13 @@
                     ?->empleado
                     ?->persona;
 
-            /*
-             * Fotografía.
-             *
-             * En BD se almacena, por ejemplo:
-             * personas/fotografias/archivo.jpg
-             *
-             * Y físicamente está en:
-             * storage/app/public/personas/fotografias
-             */
+            // La fotografía se obtiene mediante la sesión del titular al imprimir.
             $fotoUrl = null;
 
             if (!empty($persona->foto_perfil)) {
 
                 $fotoUrl =
-                    asset(
-                        'storage/'
-                        . ltrim(
-                            $persona->foto_perfil,
-                            '/'
-                        )
-                    );
+                    route('portal.personas.fotografia', $persona);
             }
 
             /*

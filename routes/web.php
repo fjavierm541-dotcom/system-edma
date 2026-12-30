@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\Auth\CambiarPasswordController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Middleware\VerificarAccesoPortal;
 use App\Http\Controllers\Campus\InicioCampusController;
 use App\Http\Controllers\Campus\AulaCampusController;
 use App\Http\Controllers\Campus\AulaSeccionCampusController;
@@ -61,6 +62,7 @@ use App\Http\Controllers\Portal\PersonaController;
 use App\Http\Controllers\Portal\ProgramaController;
 use App\Http\Controllers\Portal\SolicitudInscripcionController;
 use App\Http\Controllers\Portal\UsuarioController;
+use App\Http\Controllers\Portal\ArchivoPortalController;
 use App\Http\Controllers\Portal\DocumentoPersonaController;
 
 /*
@@ -202,7 +204,7 @@ Route::middleware('guest')
 |--------------------------------------------------------------------------
 */
 
-Route::middleware(['auth', 'credential.current:web'])
+Route::middleware(['auth', 'credential.current:web', VerificarAccesoPortal::class])
     ->group(function () {
 
         /*
@@ -258,6 +260,7 @@ Route::middleware(['auth', 'credential.current:web'])
 Route::middleware([
         'auth',
         'credential.current:web',
+        VerificarAccesoPortal::class,
         'password.change.required',
     ])
     ->prefix('portal')
@@ -285,6 +288,8 @@ Route::middleware([
             InicioPortalController::class
         )->name('inicio');
 
+        Route::get('personas/{persona}/fotografia', [ArchivoPortalController::class, 'fotografia'])
+            ->whereNumber('persona')->name('personas.fotografia');
 
         /*
         |--------------------------------------------------------------------------
@@ -917,6 +922,9 @@ Route::middleware([
                             ]
                         )->name('show');
 
+                        Route::get('{pago}/comprobantes/{comprobante}', [ArchivoPortalController::class, 'comprobante'])
+                            ->whereNumber(['pago', 'comprobante'])->name('comprobante');
+
                         Route::post(
                             '{pago}/aprobar',
                             [
@@ -1509,6 +1517,8 @@ Route::prefix('campus-edma')
 
                 Route::get('/aulas/{aulaVirtual}/asistencia', [AsistenciaCampusController::class, 'index'])
                     ->name('aulas.asistencia');
+                Route::post('/aulas/{aulaVirtual}/asistencia/generar', [AsistenciaCampusController::class, 'generar'])
+                    ->name('aulas.asistencia.generar');
                 Route::post('/aulas/{aulaVirtual}/asistencia', [AsistenciaCampusController::class, 'store'])
                     ->name('aulas.asistencia.store');
                 Route::get('/aulas/{aulaVirtual}/asistencia/{aulaSesion}', [AsistenciaCampusController::class, 'show'])
@@ -1547,6 +1557,8 @@ Route::prefix('campus-edma')
                     ->name('aulas.reportes');
                 Route::get('/aulas/{aulaVirtual}/reportes/{tipo}.csv', [ReporteCampusController::class, 'exportar'])
                     ->name('aulas.reportes.exportar');
+                Route::get('/aulas/{aulaVirtual}/reportes/{tipo}.{formato}', [ReporteCampusController::class, 'exportar'])
+                    ->whereIn('formato', ['xlsx', 'pdf'])->name('aulas.reportes.documento');
 
                 Route::view('/perfil', 'campus.perfil')
                     ->name('perfil');

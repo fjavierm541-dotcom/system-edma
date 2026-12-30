@@ -41,9 +41,9 @@
     <section class="campus-module-panel" aria-labelledby="proximas-asignaciones-title">
         <div class="campus-dashboard-section-heading campus-dashboard-section-heading--actions"><div><span>Agenda académica</span><h2 id="proximas-asignaciones-title">Próximas asignaciones</h2></div><a href="{{ route('campus.asignaciones') }}" class="campus-dashboard-see-all">Ver todas <i class="bi bi-arrow-right"></i></a></div>
         @if($proximasAsignaciones->isEmpty())
-            <div class="campus-empty-state campus-empty-state--dashboard"><span><i class="bi bi-calendar-check"></i></span><h2>No hay asignaciones próximas</h2><p>Las tareas y evaluaciones publicadas con fecha aparecerán aquí.</p></div>
+            <div class="campus-empty-state campus-empty-state--dashboard"><span><i class="bi bi-calendar-check"></i></span><h2>No hay asignaciones próximas</h2><p>Aquí verás las tareas, exámenes y quizzes de los próximos 60 días.</p></div>
         @else
-            <div class="campus-calendar-upcoming">@foreach($proximasAsignaciones as $asignacion)<a class="campus-calendar-upcoming__item" href="{{ $asignacion['url'] }}"><span class="campus-calendar-upcoming__date"><strong>{{ $asignacion['fecha']->format('d') }}</strong>{{ $asignacion['fecha']->translatedFormat('M') }}</span><span><small>{{ $asignacion['tipo_etiqueta'] }} · {{ $asignacion['aula'] }}</small><strong>{{ $asignacion['titulo'] }}</strong><em>{{ $asignacion['fecha']->format('d/m/Y H:i') }}</em></span><i class="bi bi-chevron-right"></i></a>@endforeach</div>
+            <div class="campus-calendar-upcoming">@foreach($proximasAsignaciones as $asignacion)<a class="campus-calendar-upcoming__item" href="{{ $asignacion['url'] }}"><span class="campus-calendar-upcoming__date campus-calendar-event--{{ $asignacion['tipo'] }}"><strong>{{ $asignacion['fecha']->format('d') }}</strong>{{ $asignacion['fecha']->translatedFormat('M') }}</span><span><small>{{ $asignacion['tipo_etiqueta'] }} · {{ $asignacion['aula'] }}</small><strong>{{ $asignacion['titulo'] }}</strong><em>{{ $asignacion['fecha']->format('d/m/Y H:i') }}</em></span><i class="bi bi-chevron-right"></i></a>@endforeach</div>
         @endif
     </section>
 

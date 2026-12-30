@@ -92,4 +92,6 @@ Modelo: `AulaHistorialAsistencia`; migración: `create_aula_historial_asistencia
 - INDEX `ix_fk_c39_02` (cambiado_por).
 
 **Reglas:** Historial solo agregar; corrección y auditoría atómicas, motivo obligatorio. Docente asignado corrige mientras aula activa; después cierre administración autorizada.
+## 16.16 · Generar sesiones
 
+ En Asistencia, el docente de un aula activa puede previsualizar los turnos activos del grupo, excluir fechas no lectivas y confirmar la selección. Se vuelven a consultar permisos, fechas, horarios y conflictos bajo bloqueo transaccional. Se conservan las sesiones previas, la creación manual y la exclusión del calendario. El listado queda pendiente de registro.

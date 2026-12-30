@@ -70,11 +70,7 @@
 
         $comprobanteUrl =
             $comprobante
-                ? asset(
-                    'storage/'
-                    . $comprobante
-                        ->ruta_archivo
-                )
+                ? route('portal.admin.pagos.comprobante', [$pago, $comprobante])
                 : null;
 
         $esImagen =

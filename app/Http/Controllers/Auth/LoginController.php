@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\Portal\AccesoPortal;
 use App\Services\Seguridad\NormalizarCodigoEdmaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,11 +30,11 @@ class LoginController extends Controller
             'password.required' => 'Ingrese su contraseña.',
         ]);
 
-        if (! Auth::guard('web')->attempt([
+        if (! Auth::guard('web')->attemptWhen([
             'username' => $normalizador->ejecutar($credentials['username']),
             'password' => $credentials['password'],
             'activo' => true,
-        ])) {
+        ], fn ($usuario) => AccesoPortal::inicio($usuario) !== null)) {
             throw ValidationException::withMessages([
                 'username' => 'El código EDMA o la contraseña son incorrectos.',
             ]);

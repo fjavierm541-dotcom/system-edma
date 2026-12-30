@@ -56,10 +56,7 @@
                             @if ($empleadoActual?->persona?->foto_perfil)
 
                                 <img
-                                    src="{{ asset(
-                                        'storage/' .
-                                        $empleadoActual->persona->foto_perfil
-                                    ) }}"
+                                    src="{{ route('portal.personas.fotografia', $empleadoActual->persona) }}"
                                     alt="Fotografía de {{ $empleadoActual->persona->nombre_completo }}"
                                 >
 
@@ -169,7 +166,7 @@
                                     data-email="{{ $personaEmpleado?->correo_personal }}"
                                     data-phone="{{ $personaEmpleado?->telefono_movil }}"
                                     data-photo="{{ $personaEmpleado?->foto_perfil
-                                        ? asset('storage/' . $personaEmpleado->foto_perfil)
+                                        ? route('portal.personas.fotografia', $personaEmpleado)
                                         : '' }}"
                                     data-initials="{{ $personaEmpleado?->iniciales }}"
                                     @selected(
@@ -234,10 +231,7 @@
 
                             <img
                                 src="{{ $empleadoSeleccionado?->persona?->foto_perfil
-                                    ? asset(
-                                        'storage/' .
-                                        $empleadoSeleccionado->persona->foto_perfil
-                                    )
+                                    ? route('portal.personas.fotografia', $empleadoSeleccionado->persona)
                                     : '' }}"
                                 alt="Fotografía del empleado"
                                 id="selectedEmployeeImage"

@@ -8,7 +8,7 @@ use App\Models\Pago;
 use App\Models\PeriodoAcademico;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use App\Services\Portal\ArchivoPortal;
 use RuntimeException;
 use Throwable;
 
@@ -192,18 +192,9 @@ class RegistrarPagoEstudianteService
             |--------------------------------------------------------------------------
             */
 
-            $rutaComprobante =
-                $comprobante->store(
-                    'comprobantes/pagos/'
-                    . now()->format('Y/m'),
-                    'public'
-                );
-
-            if (!$rutaComprobante) {
-                throw new RuntimeException(
-                    'No fue posible almacenar el comprobante de pago.'
-                );
-            }
+            $rutaComprobante = ArchivoPortal::Comprobante->guardar(
+                $comprobante, 'comprobantes/pagos/'.now()->format('Y/m')
+            );
 
             /*
             |--------------------------------------------------------------------------
@@ -310,20 +301,13 @@ class RegistrarPagoEstudianteService
                 }
             );
 
-            return $pago->load([
-                'periodoAcademico',
-                'matricula',
-                'comprobantes',
-            ]);
         } catch (Throwable $exception) {
-            if ($rutaComprobante) {
-                Storage::disk('public')
-                    ->delete(
-                        $rutaComprobante
-                    );
-            }
+            ArchivoPortal::Comprobante->descartarCarga($rutaComprobante);
 
             throw $exception;
         }
+
+        // La transacción ya se confirmó. Una lectura fallida no debe borrar el comprobante.
+        return $pago->load(['periodoAcademico', 'matricula', 'comprobantes']);
     }
 }

@@ -28,7 +28,32 @@ return [
     |
     */
 
+    // Solo para los archivos ficticios de desarrollo y pruebas.
+    'portal_lectura_historica' => in_array(env('APP_ENV'), ['local', 'development', 'testing'], true)
+        && env('PORTAL_LECTURA_HISTORICA', true) === true,
+
     'disks' => [
+
+        'portal_documentos' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/portal/documentos'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
+        'portal_fotografias' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/portal/fotografias'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
+        'portal_comprobantes' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/portal/comprobantes'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
 
         'talento' => [
             'driver' => 'local',

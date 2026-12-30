@@ -11,7 +11,7 @@ use App\Services\Pagos\CrearCodigoPagoService;
 use App\Services\Periodos\ObtenerPeriodoMatriculaService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use App\Services\Portal\ArchivoPortal;
 use RuntimeException;
 use Throwable;
 
@@ -106,16 +106,9 @@ class CrearSolicitudInscripcionService
             |--------------------------------------------------------------------------
             */
 
-            $rutaComprobante = $comprobante->store(
-                'comprobantes/solicitudes/' . now()->format('Y/m'),
-                'public'
+            $rutaComprobante = ArchivoPortal::Comprobante->guardar(
+                $comprobante, 'comprobantes/solicitudes/'.now()->format('Y/m')
             );
-
-            if (!$rutaComprobante) {
-                throw new RuntimeException(
-                    'No fue posible almacenar el comprobante de pago.'
-                );
-            }
 
             /*
             |--------------------------------------------------------------------------
@@ -363,27 +356,7 @@ class CrearSolicitudInscripcionService
                 3
             );
         } catch (Throwable $exception) {
-
-            /*
-            |--------------------------------------------------------------------------
-            | Limpieza del archivo
-            |--------------------------------------------------------------------------
-            |
-            | Si falló la transacción después de haber guardado el archivo,
-            | evitamos dejar comprobantes huérfanos en storage.
-            |
-            */
-
-            if (
-                $rutaComprobante &&
-                Storage::disk('public')->exists(
-                    $rutaComprobante
-                )
-            ) {
-                Storage::disk('public')->delete(
-                    $rutaComprobante
-                );
-            }
+            ArchivoPortal::Comprobante->descartarCarga($rutaComprobante);
 
             throw $exception;
         }

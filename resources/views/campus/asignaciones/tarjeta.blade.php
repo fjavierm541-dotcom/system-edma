@@ -7,7 +7,7 @@
     <p>{{str($asignacion['descripcion'])->limit(160)}}</p>
     @php $fechas = $asignacion['condiciones']; @endphp
     <div class="campus-task-meta">
-        @if($fechas['desde'])<span>Disponible: {{ $fechas['desde']->format('d/m/Y H:i') }}</span>@endif
+        @if($fechas['desde'])<span>{{ isset($asignacion['fechas_adicionales']['Apertura individual']) ? 'Apertura individual' : 'Disponible' }}: {{ $fechas['desde']->format('d/m/Y H:i') }}</span>@endif
         @if($fechas['limite'] ?? null)<span>Fecha límite{{ ($asignacion['individual'] ?? false) && ($asignacion['fechas_adicionales'] ?? []) ? ' individual' : '' }}: {{ $fechas['limite']->format('d/m/Y H:i') }}</span>@endif
         @if($fechas['cierre_efectivo'])<span>Cierre: {{ $fechas['cierre_efectivo']->format('d/m/Y H:i') }}</span>@endif
         @unless($asignacion['fecha'] || $fechas['cierre_efectivo'])<span>Sin fecha definida</span>@endunless

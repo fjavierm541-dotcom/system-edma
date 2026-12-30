@@ -20,7 +20,7 @@ class VerificarRol
         }
 
         foreach ($roles as $rol) {
-            if ($user->tieneRol($rol)) {
+            if ($user->tieneRolActivo($rol)) {
                 return $next($request);
             }
         }

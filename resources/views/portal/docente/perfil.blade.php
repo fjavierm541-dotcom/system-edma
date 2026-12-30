@@ -144,14 +144,7 @@
 
                         <img
                             src="{{
-                                asset(
-                                    'storage/'
-                                    . ltrim(
-                                        $persona
-                                            ->foto_perfil,
-                                        '/'
-                                    )
-                                )
+                                route('portal.personas.fotografia', $persona)
                             }}"
                             alt="Fotografía de perfil"
                             class="

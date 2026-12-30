@@ -12,7 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
+use App\Services\Portal\ArchivoPortal;
 use Throwable;
 
 class FormacionAcademicaController extends Controller
@@ -109,12 +109,7 @@ class FormacionAcademicaController extends Controller
 
         } catch (Throwable $exception) {
 
-            if ($rutaArchivoCreado) {
-                Storage::disk('public')
-                    ->delete(
-                        $rutaArchivoCreado
-                    );
-            }
+            ArchivoPortal::Documento->descartarCarga($rutaArchivoCreado);
 
             Log::error(
                 'Error al registrar formación académica.',
@@ -244,12 +239,7 @@ class FormacionAcademicaController extends Controller
 
         } catch (Throwable $exception) {
 
-            if ($rutaArchivoCreado) {
-                Storage::disk('public')
-                    ->delete(
-                        $rutaArchivoCreado
-                    );
-            }
+            ArchivoPortal::Documento->descartarCarga($rutaArchivoCreado);
 
             Log::error(
                 'Error al actualizar formación académica.',
@@ -351,13 +341,9 @@ class FormacionAcademicaController extends Controller
         Empleado $empleado,
         ?string &$rutaArchivoCreado
     ): DocumentoPersona {
-        $rutaArchivoCreado =
-            $archivo->store(
-                'personas/'
-                    . $empleado->persona_id
-                    . '/documentos',
-                'public'
-            );
+        $rutaArchivoCreado = ArchivoPortal::Documento->guardar(
+            $archivo, "personas/{$empleado->persona_id}/documentos"
+        );
 
         return DocumentoPersona::query()
             ->create([

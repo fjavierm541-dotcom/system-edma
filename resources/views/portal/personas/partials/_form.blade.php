@@ -806,14 +806,10 @@
                             @if ($persona?->foto_perfil)
 
                                 <img
-                                    src="{{ asset(
-                                        'storage/' . $persona->foto_perfil
-                                    ) }}"
+                                    src="{{ route('portal.personas.fotografia', $persona) }}"
                                     alt="Fotografía actual"
                                     id="photoPreviewImage"
-                                    data-original-src="{{ asset(
-                                        'storage/' . $persona->foto_perfil
-                                    ) }}"
+                                    data-original-src="{{ route('portal.personas.fotografia', $persona) }}"
                                 >
 
                             @else

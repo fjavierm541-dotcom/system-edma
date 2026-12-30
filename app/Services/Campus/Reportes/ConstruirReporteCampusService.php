@@ -21,7 +21,7 @@ class ConstruirReporteCampusService
     ) {}
 
     /** @return array{columnas: array<string,string>, filas: Collection, matriculas: Collection, es_docente: bool} */
-    public function ejecutar(AulaVirtual $aula, User $user, string $tipo, ?int $matriculaId = null): array
+    public function ejecutar(AulaVirtual $aula, User $user, string $tipo, ?int $matriculaId = null, array $filtros = []): array
     {
         $esDocente = $this->autorizacion->puedeVerComoDocente($user, $aula);
         $matriculas = $this->matriculasAutorizadas($aula, $user, $esDocente);
@@ -31,7 +31,7 @@ class ConstruirReporteCampusService
         $ids = $matriculaId ? collect([$matriculaId]) : $matriculas->pluck('id');
 
         [$columnas, $filas] = match ($tipo) {
-            'asistencia' => $this->asistencia($aula, $ids),
+            'asistencia' => $this->asistencia($aula, $ids, $filtros),
             'tareas' => $this->tareas($aula, $matriculas->whereIn('id', $ids), $esDocente),
             'evaluaciones' => $this->evaluaciones($aula, $ids, $esDocente),
             default => $this->calificaciones($aula, $ids, $esDocente),
@@ -77,14 +77,18 @@ class ConstruirReporteCampusService
         ], $filas];
     }
 
-    private function asistencia(AulaVirtual $aula, Collection $matriculaIds): array
+    private function asistencia(AulaVirtual $aula, Collection $matriculaIds, array $filtros): array
     {
         $filas = AulaAsistencia::query()
             ->whereIn('matricula_id', $matriculaIds)
             ->whereHas('sesionClase', fn ($query) => $query->where('aula_virtual_id', $aula->id))
-            ->with(['matricula.estudiante.persona', 'sesionClase'])
+            ->whereHas('sesionClase', fn ($q) => $q
+                ->when($filtros['desde'] ?? null, fn ($q, $dia) => $q->whereDate('inicio_at', '>=', $dia))
+                ->when($filtros['hasta'] ?? null, fn ($q, $dia) => $q->whereDate('inicio_at', '<=', $dia)))
+            ->with(['matricula' => fn ($q) => $q->withTrashed()->with('estudiante.persona'), 'sesionClase'])
             ->get()->sortBy(fn ($item) => $item->sesionClase->inicio_at?->timestamp)
             ->map(fn (AulaAsistencia $asistencia) => [
+                'id' => $asistencia->matricula_id,
                 'codigo' => $asistencia->matricula?->estudiante?->codigo_estudiante ?? $asistencia->matricula?->codigo_matricula,
                 'estudiante' => $asistencia->matricula?->estudiante?->persona?->nombre_completo,
                 'inicio' => $asistencia->sesionClase?->inicio_at?->format('d/m/Y H:i'),
@@ -94,9 +98,21 @@ class ConstruirReporteCampusService
                 'observaciones' => $asistencia->observaciones,
             ])->values();
 
+        $resumen = $filas->groupBy('id')->map(function ($grupo) {
+            $estados = $grupo->where('sesion', 'Registrada')->countBy('asistencia');
+            return [
+                'presentes' => ($estados['Presente'] ?? 0) + ($estados['Tardanza'] ?? 0),
+                'ausencias' => ($estados['Ausente'] ?? 0) + ($estados['Ausente Justificada'] ?? 0),
+                'tardanzas' => $estados['Tardanza'] ?? 0,
+                'justificadas' => $estados['Ausente Justificada'] ?? 0,
+            ];
+        });
+        $filas = $filas->map(fn ($fila) => $fila + $resumen[$fila['id']]);
+
         return [[
             'codigo' => 'Código', 'estudiante' => 'Estudiante', 'inicio' => 'Inicio', 'fin' => 'Fin',
             'sesion' => 'Estado de sesión', 'asistencia' => 'Asistencia', 'observaciones' => 'Observaciones',
+            'presentes' => 'Asistencias', 'ausencias' => 'Ausencias', 'tardanzas' => 'Tardanzas incluidas', 'justificadas' => 'Justificadas incluidas',
         ], $filas];
     }
 

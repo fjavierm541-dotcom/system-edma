@@ -87,9 +87,7 @@
                         @if ($persona->foto_perfil)
 
                             <img
-                                src="{{ asset(
-                                    'storage/' . $persona->foto_perfil
-                                ) }}"
+                                src="{{ route('portal.personas.fotografia', $persona) }}"
                                 alt="Fotografía de {{ $persona->nombre_completo }}"
                             >
 
@@ -501,10 +499,7 @@
                         @if ($personaResponsable?->foto_perfil)
 
                             <img
-                                src="{{ asset(
-                                    'storage/' .
-                                    $personaResponsable->foto_perfil
-                                ) }}"
+                                src="{{ route('portal.personas.fotografia', $personaResponsable) }}"
                                 alt="Fotografía de {{ $personaResponsable->nombre_completo }}"
                             >
 

@@ -204,3 +204,12 @@ El registro masivo de asistencia solo marca estudiantes pendientes antes de conf
 El resumen de importación y la copia usan el mismo conjunto de contenidos. Las selecciones de sección, tipo y elemento se unen sin duplicados. Las dependencias se indican por separado. Si cambia el conjunto confirmado se requiere otra revisión. Se conservan el acceso histórico autorizado, la protección de archivos y la confirmación de uso único.
 
 Los anuncios recientes apuntan a su tarjeta dentro de Contenidos. Mis aulas valida los estados según el rol. El estudiante puede filtrar activas y cerradas, siempre dentro de la ventana autorizada. La vista previa de imagen móvil es local hasta guardar.
+
+## 16.14 — Indicadores académicos (29 de diciembre de 2026)
+
+Asignaciones cuenta acciones pendientes según el rol. Calendario indica actividad próxima a 60 días y muestra exclusivamente tareas, exámenes y quiz con fechas efectivas por usuario. Se excluyen las sesiones de la agenda de ambos roles. Se conservan horarios, asistencia y permisos. Ver 16-CALENDARIO-REPORTES-FUNCIONAL.md.
+
+## 16.15 y 16.16 · 29 de diciembre de 2026
+
+- 16.15. En Reportes, el docente puede descargar calificaciones internas y asistencia en Excel y PDF. Se conserva el CSV autorizado. La asistencia se filtra por fecha local de inicio, con extremos inclusivos. Los totales por matrícula solo consideran sesiones registradas. Tardanzas y ausencias justificadas están incluidas respectivamente en asistencias y ausencias. Las calificaciones internas no se trasladan al registro oficial.
+- 16.16. En Asistencia, el docente de un aula activa puede previsualizar los turnos activos del grupo, excluir fechas no lectivas y confirmar la selección. Se vuelven a consultar permisos, fechas, horarios y conflictos bajo bloqueo transaccional. Se conservan las sesiones previas, la creación manual y la exclusión del calendario. El listado queda pendiente de registro.

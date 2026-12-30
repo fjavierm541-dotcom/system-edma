@@ -171,3 +171,14 @@ Registro rápido de asistencia, guardado conjunto de calificaciones internas y r
 Resumen efectivo antes de importar, acceso directo a anuncios, filtro por rol y previsualización móvil de portadas. Pruebas HTTP focalizadas en system_edma_testing y revisión en Edge a 360 y 390 px.
 
 **Cierre técnico del punto 16.13.** Se validaron A (asignaciones y entregas), B (asistencia, calificaciones y revisión) y C (importación, anuncios, filtros y portadas). El cierre se limita a las once recomendaciones aprobadas.
+
+## 16.14 — Indicadores académicos (29 de diciembre de 2026)
+
+Asignaciones cuenta acciones pendientes según el rol. Calendario indica actividad próxima a 60 días y muestra exclusivamente tareas, exámenes y quiz con fechas efectivas por usuario. Se excluyen las sesiones de la agenda de ambos roles. Se conservan horarios, asistencia y permisos. Ver 16-CALENDARIO-REPORTES-FUNCIONAL.md.
+
+## 16.15 y 16.16 · 29 de diciembre de 2026
+
+- 16.15. En Reportes, el docente puede descargar calificaciones internas y asistencia en Excel y PDF. Se conserva el CSV autorizado. La asistencia se filtra por fecha local de inicio, con extremos inclusivos. Los totales por matrícula solo consideran sesiones registradas. Tardanzas y ausencias justificadas están incluidas respectivamente en asistencias y ausencias. Las calificaciones internas no se trasladan al registro oficial.
+- 16.16. En Asistencia, el docente de un aula activa puede previsualizar los turnos activos del grupo, excluir fechas no lectivas y confirmar la selección. Se vuelven a consultar permisos, fechas, horarios y conflictos bajo bloqueo transaccional. Se conservan las sesiones previas, la creación manual y la exclusión del calendario. El listado queda pendiente de registro.
+
+Cierre técnico del plan complementario. Validación focalizada en system_edma_testing y revisión móvil a 360 y 390 px. Pendiente la aceptación funcional definitiva del cliente.
