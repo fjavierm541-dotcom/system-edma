@@ -8,6 +8,8 @@ use App\Services\Campus\Excepciones\ConsultarExcepcionesCampusService;
 use App\Http\Controllers\Controller;
 use App\Models\AulaBloqueCalificacion;
 use App\Models\AulaSeccion;
+use App\Services\Campus\Asignaciones\ObtenerAsignacionesCampusService;
+use App\Services\Campus\Tareas\DisponibilidadEntrega;
 use App\Models\AulaTarea;
 use App\Models\AulaTareaEntregaArchivo;
 use App\Models\AulaTareaEntregaVersion;
@@ -30,25 +32,31 @@ class TareaCampusController extends Controller
     public function index(
         Request $request,
         AulaVirtual $aulaVirtual,
-        AutorizarAulaVirtualService $autorizacion
+        AutorizarAulaVirtualService $autorizacion,
+        ObtenerAsignacionesCampusService $servicio
     ): View {
         $user = $this->autorizarVista($request, $aulaVirtual);
         $esDocente = $autorizacion->puedeVerComoDocente($user, $aulaVirtual);
         $this->cargarAula($aulaVirtual);
-        $consulta = AulaTarea::query()
-            ->whereHas('actividad.contenido.seccion', fn ($query) => $query->where('aula_virtual_id', $aulaVirtual->id))
-            ->with(['actividad.contenido.seccion', 'actividad.bloqueCalificacion', 'modalidades'])
-            ->orderByDesc('id');
-
-        if (! $esDocente) {
-            $consulta
-                ->whereHas('actividad.contenido', fn ($query) => $query->where('estado', 'publicado'))
-                ->whereHas('actividad.contenido.seccion', fn ($query) => $query->where('estado', 'publicada'));
+        $request->validate(['tipo' => ['nullable', Rule::in(['tarea', 'evaluacion', 'examen', 'quiz'])], 'estado' => ['nullable', 'string', 'max:30']]);
+        $tipo = $request->query('tipo');
+        $datos = $servicio->ejecutar($user, $aulaVirtual->id, $tipo);
+        abort_unless($datos['es_docente'] === $esDocente, 403);
+        $items = $datos['asignaciones'];
+        $filtros = $items->mapWithKeys(function ($item) use ($esDocente) {
+            if ($esDocente) {
+                return [$item['estado'] => $item['estado'] === 'publicado' ? 'Publicada' : 'Borrador'];
+            }
+            return [$item['estado_visual']['clave'] => $item['estado_visual']['etiqueta']];
+        });
+        if ($filtros->has($request->query('estado', ''))) {
+            $items = $items->where($esDocente ? 'estado' : 'estado_visual.clave', $request->query('estado'));
         }
 
         return view('campus.aulas.tareas.index', [
             'aula' => $aulaVirtual,
-            'tareas' => $consulta->get(),
+            'asignaciones' => $items,
+            'filtros' => $filtros,
             'esDocente' => $esDocente,
             'puedeGestionar' => Gate::forUser($user)->allows('manageSections', $aulaVirtual),
             'secciones' => $esDocente ? $aulaVirtual->secciones()->orderBy('orden')->get() : collect(),
@@ -69,8 +77,26 @@ class TareaCampusController extends Controller
         $this->asegurarTarea($aulaVirtual, $aulaTarea);
         $aulaTarea->load([
             'actividad.contenido.seccion', 'actividad.bloqueCalificacion', 'modalidades',
-            'entregas.matricula.estudiante.persona', 'entregas.versiones.archivos.archivo', 'entregas.versiones.enlaces',
         ]);
+
+        if ($esDocente) {
+            $aulaTarea->load([
+                'entregas' => fn ($query) => $query->whereHas('versiones', fn ($version) => $version->where('estado', 'enviada')),
+                'entregas.matricula.estudiante.persona',
+                'entregas.versiones' => fn ($query) => $query->where('estado', 'enviada'),
+                'entregas.versiones.archivos.archivo', 'entregas.versiones.enlaces',
+            ]);
+        }
+        $pendientes = $request->boolean('pendientes');
+        $seleccion = filter_var($request->query('version'), FILTER_VALIDATE_INT) ?: 0;
+        if ($pendientes || $request->has('version')) {
+            abort_unless($esDocente, 403);
+            if ($request->has('version')) {
+                abort_unless($seleccion && $aulaTarea->entregas->contains(
+                    fn ($entrega) => $entrega->versiones->where('estado', 'enviada')->contains('id', $seleccion)
+                ), 404);
+            }
+        }
 
         if (! $esDocente) {
             abort_unless(
@@ -85,23 +111,11 @@ class TareaCampusController extends Controller
                 ->whereIn('estado', ['activa', 'finalizada'])
                 ->first() : null;
             abort_unless($matricula, 403);
-            $entregas = $aulaTarea->entregas->where('matricula_id', $matricula->id);
+            $entregas = $aulaTarea->entregas()->where('matricula_id', $matricula->id)
+                ->with(['versiones.archivos.archivo', 'versiones.enlaces'])->get();
             $entrega = $entregas->first();
             $condiciones = CondicionesIndividualesCampusService::tarea($aulaTarea, $entrega?->excepciones()->whereNull('revocado_at')->get() ?? [], $aulaVirtual);
-            $enviadas = $entrega?->versiones?->where('estado', 'enviada')->count() ?? 0;
-            $maximo = $condiciones['intentos'];
-            $limiteIntentos = $maximo === null || $enviadas < $maximo;
-            $permiteNuevo = $enviadas === 0
-                || $condiciones['reenvio']
-                || (bool) $entrega?->versiones?->contains(fn ($version) => $version->devuelta_at !== null);
-            $cierre = $condiciones['cierre_efectivo'];
-            $dentroFechas = (! $aulaTarea->disponible_desde || now()->gte($aulaTarea->disponible_desde))
-                && (! $cierre || now()->lte($cierre));
-            $tieneModalidadDigital = $aulaTarea->modalidades->contains(
-                fn ($modalidad) => $modalidad->modalidad !== 'presencial'
-            );
-            $puedeEntregar = $aulaVirtual->estado === 'activa'
-                && $limiteIntentos && $permiteNuevo && $dentroFechas && $tieneModalidadDigital;
+            $puedeEntregar = DisponibilidadEntrega::permite($aulaVirtual, $aulaTarea, $entrega, $condiciones);
         } else {
             $matricula = null;
             $entregas = $aulaTarea->entregas;
@@ -109,12 +123,23 @@ class TareaCampusController extends Controller
             $condiciones = CondicionesIndividualesCampusService::tarea($aulaTarea, [], $aulaVirtual);
         }
 
+        if ($esDocente) {
+            foreach ($entregas as $entrega) {
+                $entrega->setRelation('versiones', $entrega->versiones->filter(fn ($version) =>
+                    $version->estado === 'enviada' && (! $pendientes || $version->id === $seleccion
+                        || (! $version->calificada_at && ! $version->devuelta_at))
+                ));
+            }
+            $entregas = $entregas->filter(fn ($entrega) => $entrega->versiones->isNotEmpty());
+        }
         $this->cargarAula($aulaVirtual);
 
         return view('campus.aulas.tareas.show', [
             'aula' => $aulaVirtual,
             'tarea' => $aulaTarea,
             'entregas' => $entregas,
+            'seleccion' => $seleccion,
+            'pendientes' => $pendientes,
             'matricula' => $matricula,
             'esDocente' => $esDocente,
             'puedeRevisar' => $esDocente && Gate::forUser($user)->allows('manage', $aulaVirtual),
@@ -172,11 +197,23 @@ class TareaCampusController extends Controller
             'url_externa' => ['nullable', 'url:http,https', 'max:2048'],
             'archivo' => ['nullable', 'file', 'max:51200'],
             'tipo_archivo' => ['nullable', Rule::in(['documento', 'imagen', 'audio', 'video'])],
+            'reemplazar' => ['nullable', 'integer', 'min:1'],
+            'borrador_id' => ['sometimes', 'integer', 'min:0'],
+            'enlaces' => ['sometimes', 'array'],
+            'enlaces.*' => ['required', 'url:http,https', 'max:2048'],
             'enviar' => ['nullable', 'boolean'],
         ]);
         $servicio->guardarEntrega($aulaVirtual, $aulaTarea, $matricula, $user, $datos, $request->file('archivo'));
 
         return back()->with('success', ($datos['enviar'] ?? false) ? 'La entrega fue enviada.' : 'El borrador fue guardado.');
+    }
+
+    private function volverARevision(Request $request, AulaVirtual $aula, AulaTareaEntregaVersion $version): RedirectResponse
+    {
+        return redirect()->route('campus.aulas.tareas.show', [
+            $aula, $version->entrega->tarea, 'version' => $version->id,
+            'pendientes' => (int) $request->boolean('pendientes'),
+        ])->withFragment('intento-'.$version->id);
     }
 
     public function calificar(Request $request, AulaVirtual $aulaVirtual, AulaTareaEntregaVersion $aulaVersion, GestionarTareasCampusService $servicio): RedirectResponse
@@ -189,7 +226,7 @@ class TareaCampusController extends Controller
         ]);
         $servicio->calificar($aulaVirtual, $aulaVersion, $user, $datos);
 
-        return back()->with('success', 'La entrega fue revisada y la calificación interna se actualizó.');
+        return $this->volverARevision($request, $aulaVirtual, $aulaVersion)->with('success', 'La entrega fue revisada y la calificación interna se actualizó.');
     }
 
     public function devolver(Request $request, AulaVirtual $aulaVirtual, AulaTareaEntregaVersion $aulaVersion, GestionarTareasCampusService $servicio): RedirectResponse
@@ -198,7 +235,7 @@ class TareaCampusController extends Controller
         $datos = $request->validate(['motivo' => ['required', 'string', 'max:2000']]);
         $servicio->devolver($aulaVirtual, $aulaVersion, $user, $datos['motivo']);
 
-        return back()->with('success', 'La entrega fue devuelta para corrección.');
+        return $this->volverARevision($request, $aulaVirtual, $aulaVersion)->with('success', 'La entrega fue devuelta para corrección.');
     }
 
     public function descargarArchivo(
@@ -217,7 +254,9 @@ class TareaCampusController extends Controller
             404
         );
 
-        if (! $autorizacion->puedeVerComoDocente($user, $aulaVirtual)) {
+        if ($autorizacion->puedeVerComoDocente($user, $aulaVirtual)) {
+            abort_unless($aulaVersion->estado === 'enviada', 403);
+        } else {
             $estudiante = $resolver->estudiante($user);
             abort_unless($estudiante, 403);
             abort_unless(

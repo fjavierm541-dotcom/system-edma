@@ -1,0 +1,57 @@
+.edma-talento {
+    padding: clamp(8rem, 12vw, 11rem) 0 5rem;
+    background: radial-gradient(ellipse at top left, var(--edma-yellow-soft), transparent 50%),
+                linear-gradient(130deg, #fff, #edf4ff);
+    color: var(--edma-blue);
+    font-size: 1rem;
+    line-height: 1.6;
+}
+
+.edma-talento h1 {
+    font-size: clamp(2.2rem, 4vw, 3.5rem);
+    font-weight: 800;
+    letter-spacing: -.04em;
+    margin: 1.3rem 0;
+}
+
+.edma-talento h2 {
+    font-size: 1.35rem;
+    font-weight: 750;
+}
+
+.edma-talento .talento-panel {
+    max-width: 52rem;
+    padding: clamp(1.2rem, 4vw, 2.6rem);
+    border: 1px solid white;
+    border-radius: 1.75rem;
+    background: rgb(255 255 255 / 82%);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 20px 60px var(--edma-blue-soft);
+}
+
+.edma-talento .form-label, .edma-talento .talento-back {
+    font-weight: 650;
+    color: var(--edma-blue);
+}
+
+.edma-talento :is(.form-control, .form-select) {
+    border-radius: .8rem;
+    padding-block: .75rem;
+    font-size: 1rem;
+}
+
+.edma-talento .talento-action {
+    display: inline-flex;
+    align-items: center;
+    gap: .8rem;
+    color: white;
+    background: var(--edma-red);
+    border: 0;
+    border-radius: 2rem;
+    font-weight: 700;
+    padding: .85rem 1.6rem;
+    text-decoration: none;
+}
+
+.edma-talento .talento-action:hover { background: var(--edma-red-dark); }
+.edma-talento .talento-action:disabled { opacity: .65; cursor: wait; }

@@ -519,7 +519,7 @@
 
                                                 <div>
                                                     <small>Al completar</small>
-                                                    <strong>Diplomado por nivel</strong>
+                                                    <strong>Diploma por nivel</strong>
                                                 </div>
 
                                             </div>
@@ -694,11 +694,11 @@
                     <div>
                         <i class="bi bi-award"></i>
 
-                        <h3>Diplomado por nivel</h3>
+                        <h3>Diploma por nivel</h3>
 
                         <p>
                             Al completar satisfactoriamente cada nivel,
-                            recibes el diplomado correspondiente.
+                            recibes el diploma correspondiente.
                         </p>
                     </div>
 

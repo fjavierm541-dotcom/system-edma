@@ -29,10 +29,9 @@
             <label class="visually-hidden" for="estado-aula">Filtrar por estado</label>
             <select name="estado" id="estado-aula">
                 <option value="">Todos los estados</option>
-                <option value="preparacion" @selected($estado === 'preparacion')>Preparación</option>
-                <option value="activa" @selected($estado === 'activa')>Activa</option>
-                <option value="cerrada" @selected($estado === 'cerrada')>Cerrada</option>
-                <option value="archivada" @selected($estado === 'archivada')>Archivada</option>
+                @foreach ($estados as $clave => $etiqueta)
+                    <option value="{{ $clave }}" @selected($estado === $clave)>{{ $etiqueta }}</option>
+                @endforeach
             </select>
         </div>
 

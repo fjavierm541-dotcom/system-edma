@@ -18,15 +18,16 @@ class AulaCampusController extends Controller
         Request $request,
         ListarAulasAutorizadasService $servicio
     ): View {
-        $datos = $request->validate([
-            'buscar' => ['nullable', 'string', 'max:100'],
-            'estado' => ['nullable', 'in:preparacion,activa,cerrada,archivada'],
-        ]);
-
         $user = $request->user('campus');
         abort_unless($user, 403);
+        $estados = $servicio->estadosPermitidos($user);
+        $datos = $request->validate([
+            'buscar' => ['nullable', 'string', 'max:100'],
+            'estado' => ['nullable', 'string', \Illuminate\Validation\Rule::in(array_keys($estados))],
+        ]);
 
         return view('campus.aulas.index', [
+            'estados' => $estados,
             'aulas' => $servicio->ejecutar(
                 $user,
                 $datos['buscar'] ?? null,
@@ -105,7 +106,8 @@ class AulaCampusController extends Controller
 
         $anuncios = AulaAnuncio::query()
             ->where('aula_virtual_id', $aulaVirtual->id)
-            ->when(! $esDocente, fn ($query) => $query->where('estado', 'publicado'))
+            ->when(! $esDocente, fn ($query) => $query->where('estado', 'publicado')
+                ->where(fn ($fecha) => $fecha->whereNull('publicar_at')->orWhere('publicar_at', '<=', now())))
             ->orderByDesc('fijado')
             ->orderByDesc('publicado_at')
             ->orderByDesc('id')

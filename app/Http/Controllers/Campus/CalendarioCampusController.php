@@ -18,9 +18,9 @@ class CalendarioCampusController extends Controller
         $datos = $request->validate([
             'mes' => ['nullable', 'date_format:Y-m'],
             'aula' => ['nullable', 'integer'],
-            'tipo' => ['nullable', Rule::in(['tarea', 'evaluacion', 'sesion'])],
+            'tipo' => ['nullable', Rule::in(['tarea', 'evaluacion', 'examen', 'quiz'])],
         ]);
-        $mes = Carbon::createFromFormat('Y-m', $datos['mes'] ?? now()->format('Y-m'), config('app.timezone'))->startOfMonth();
+        $mes = Carbon::createFromFormat('!Y-m', $datos['mes'] ?? now()->format('Y-m'), config('app.timezone'))->startOfMonth();
         $resultado = $servicio->ejecutar($user, $mes, isset($datos['aula']) ? (int) $datos['aula'] : null, $datos['tipo'] ?? null);
 
         return view('campus.calendario.index', [

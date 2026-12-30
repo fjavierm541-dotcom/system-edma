@@ -3,7 +3,9 @@
 namespace App\Services\Campus\Asignaciones;
 
 use App\Models\AulaEvaluacion;
+use App\Services\Campus\Tareas\DisponibilidadEntrega;
 use App\Models\AulaTarea;
+use App\Models\AulaTareaEntrega;
 use App\Models\Matricula;
 use App\Models\User;
 use App\Services\Campus\Aulas\ObtenerAulasAutorizadasCampusService;
@@ -21,46 +23,77 @@ class ObtenerAsignacionesCampusService
     /** @return array{aulas: Collection, asignaciones: Collection, es_docente: bool} */
     public function ejecutar(User $user, ?int $aulaId = null, ?string $tipo = null, ?string $buscar = null): array
     {
-        $aulas = $this->aulasAutorizadas->ejecutar($user);
+        // Los filtros afectan al listado, nunca al resumen de navegación de este usuario.
+        $clave = self::class.':'.$user->id;
+        $contexto = request()->attributes->get($clave);
+        if ($contexto === null) {
+            $contexto = $this->consultar($user);
+            request()->attributes->set($clave, $contexto);
+        }
+        $aulas = $contexto['aulas'];
         if ($aulaId !== null && ! $aulas->contains('id', $aulaId)) {
             abort(403);
         }
+        if ($aulaId || $tipo || filled($buscar)) {
+            $contexto['asignaciones'] = $contexto['asignaciones']
+                ->when($aulaId, fn ($items) => $items->where('aula_id', $aulaId))
+                ->when($tipo, fn ($items) => $items->filter(fn ($item) =>
+                    $item['tipo'] === $tipo || $item['categoria'] === $tipo
+                ))
+                    str($item['titulo'])->contains(trim($buscar), true)
+                ))->values();
+        }
+
+        return $contexto;
+    }
+
+    private function consultar(User $user): array
+    {
+        $aulas = $this->aulasAutorizadas->ejecutar($user);
         $esDocente = $this->resolver->docente($user) !== null;
-        $seleccionadas = $aulaId ? $aulas->where('id', $aulaId) : $aulas;
-        $ids = $seleccionadas->pluck('id');
-        $mapa = $seleccionadas->keyBy('id');
+        $ids = $aulas->pluck('id');
+        $mapa = $aulas->keyBy('id');
         $asignaciones = collect();
         $matriculas = collect();
 
         if (! $esDocente && ($estudiante = $this->resolver->estudiante($user))) {
             $matriculas = Matricula::query()
                 ->where('estudiante_id', $estudiante->id)
-                ->whereIn('grupo_id', $seleccionadas->pluck('grupo_id'))
+                ->whereIn('grupo_id', $aulas->pluck('grupo_id'))
                 ->whereIn('estado', ['activa', 'finalizada'])
                 ->get()
                 ->keyBy('grupo_id');
         }
         $matriculaIds = $matriculas->pluck('id');
 
-        if ($ids->isNotEmpty() && (! $tipo || $tipo === 'tarea')) {
+        if ($ids->isNotEmpty()) {
             AulaTarea::query()
                 ->whereHas('actividad.contenido.seccion', fn ($query) => $query->whereIn('aula_virtual_id', $ids))
                 ->when(! $esDocente, fn ($query) => $query
                     ->whereHas('actividad.contenido', fn ($contenido) => $contenido->where('estado', 'publicado'))
                     ->whereHas('actividad.contenido.seccion', fn ($seccion) => $seccion->where('estado', 'publicada')))
-                ->when(filled($buscar), fn ($query) => $query->whereHas('actividad.contenido', fn ($contenido) => $contenido->where('titulo', 'like', '%'.trim($buscar).'%')))
-                ->with(['actividad.contenido.seccion', 'entregas' => fn ($query) => $query->whereIn('matricula_id', $matriculaIds), 'entregas.versiones', 'entregas.excepciones'])
+                ->with('actividad.contenido.seccion')
+                ->when(! $esDocente, fn ($query) => $query->with([
+                    'modalidades',
+                    'entregas' => fn ($entregas) => $entregas->whereIn('matricula_id', $matriculaIds),
+                    'entregas.versiones', 'entregas.excepciones',
+                ]))
                 ->get()
                 ->each(function (AulaTarea $tarea) use ($asignaciones, $mapa, $matriculas, $esDocente): void {
                     $contenido = $tarea->actividad->contenido;
                     $aulaId = (int) $contenido->seccion->aula_virtual_id;
                     $matricula = $matriculas->get($mapa->get($aulaId)?->grupo_id);
                     $aula = $mapa->get($aulaId);
-                    $entrega = $tarea->entregas->firstWhere('matricula_id', $matricula?->id);
+                    $entrega = $esDocente ? null : $tarea->entregas->firstWhere('matricula_id', $matricula?->id);
                     $condiciones = CondicionesIndividualesCampusService::tarea($tarea, $entrega?->excepciones ?? [], $aula);
                     $fecha = $esDocente ? ($tarea->fecha_limite ?? $tarea->disponible_desde) : CondicionesIndividualesCampusService::fechaTarea($tarea, $condiciones, $aula);
+                    $puedeEntregar = ! $esDocente && $matricula && DisponibilidadEntrega::permite($aula, $tarea, $entrega, $condiciones);
+                    $condiciones['editable'] = $puedeEntregar && $entrega?->versiones->contains('estado', 'borrador');
                     $asignaciones->push([
-                        'tipo' => 'tarea', 'tipo_etiqueta' => 'Tarea', 'titulo' => $contenido->titulo,
+                        'requiere_accion' => $puedeEntregar && $this->necesitaEnvio($entrega),
+                        'tarea' => $tarea, 'condiciones' => $condiciones,
+                        'accion' => $esDocente ? 'Revisar tarea' : DisponibilidadEntrega::accion($puedeEntregar, $entrega),
+                        'tipo' => 'tarea', 'categoria' => 'tarea', 'tipo_etiqueta' => 'Tarea', 'titulo' => $contenido->titulo,
                         'descripcion' => $contenido->descripcion, 'fecha' => $fecha,
                         'individual' => $condiciones['individual'], 'fechas_adicionales' => CondicionesIndividualesCampusService::fechasAdicionales($tarea, $condiciones, $fecha),
                         'estado' => $contenido->estado, 'aula_id' => $aulaId,
@@ -71,23 +104,31 @@ class ObtenerAsignacionesCampusService
                 });
         }
 
-        if ($ids->isNotEmpty() && (! $tipo || $tipo === 'evaluacion')) {
+        if ($ids->isNotEmpty()) {
             AulaEvaluacion::query()
                 ->whereHas('actividad.contenido.seccion', fn ($query) => $query->whereIn('aula_virtual_id', $ids))
                 ->when(! $esDocente, fn ($query) => $query
                     ->whereHas('actividad.contenido', fn ($contenido) => $contenido->where('estado', 'publicado'))
                     ->whereHas('actividad.contenido.seccion', fn ($seccion) => $seccion->where('estado', 'publicada')))
-                ->when(filled($buscar), fn ($query) => $query->whereHas('actividad.contenido', fn ($contenido) => $contenido->where('titulo', 'like', '%'.trim($buscar).'%')))
-                ->with(['actividad.contenido.seccion', 'intentos' => fn ($query) => $query->whereIn('matricula_id', $matriculaIds), 'intentos.preguntas', 'excepciones' => fn ($query) => $query->whereIn('matricula_id', $matriculaIds)->whereNull('revocado_at')])
+                ->with('actividad.contenido.seccion')
+                ->when(! $esDocente, fn ($query) => $query->with([
+                    'intentos' => fn ($intentos) => $intentos->whereIn('matricula_id', $matriculaIds)
+                        ->withExists(['preguntas', 'preguntas as sin_revisar' => fn ($q) => $q->whereNull('puntos_obtenidos')]),
+                    'excepciones' => fn ($excepciones) => $excepciones->whereIn('matricula_id', $matriculaIds)->whereNull('revocado_at'),
+                ]))
                 ->get()
                 ->each(function (AulaEvaluacion $evaluacion) use ($asignaciones, $mapa, $matriculas, $esDocente): void {
                     $contenido = $evaluacion->actividad->contenido;
                     $aulaId = (int) $contenido->seccion->aula_virtual_id;
                     $matricula = $matriculas->get($mapa->get($aulaId)?->grupo_id);
-                    $condiciones = CondicionesIndividualesCampusService::evaluacion($evaluacion, $evaluacion->excepciones->where('matricula_id', $matricula?->id), $mapa->get($aulaId));
+                    $aula = $mapa->get($aulaId);
+                    $excepciones = $esDocente ? [] : $evaluacion->excepciones->where('matricula_id', $matricula?->id);
+                    $condiciones = CondicionesIndividualesCampusService::evaluacion($evaluacion, $excepciones, $aula);
                     $fecha = $esDocente ? ($evaluacion->cierre_at ?? $evaluacion->disponible_desde) : ($condiciones['cierre'] ?? $condiciones['desde']);
                     $asignaciones->push([
-                        'tipo' => 'evaluacion', 'tipo_etiqueta' => 'Evaluación', 'titulo' => $contenido->titulo,
+                        'requiere_accion' => ! $esDocente && $matricula && $aula->estado === 'activa'
+                            && $this->necesitaIntento($evaluacion, $matricula->id, $condiciones),
+                        'tipo' => 'evaluacion', 'categoria' => $evaluacion->actividad->categoria, 'tipo_etiqueta' => str($evaluacion->actividad->categoria)->title()->toString(), 'condiciones' => $condiciones, 'accion' => $esDocente ? 'Gestionar evaluación' : 'Ver evaluación', 'titulo' => $contenido->titulo,
                         'descripcion' => $contenido->descripcion, 'fecha' => $fecha,
                         'individual' => $condiciones['individual'], 'fechas_adicionales' => CondicionesIndividualesCampusService::fechasAdicionales($evaluacion, $condiciones, $fecha),
                         'estado' => $contenido->estado, 'aula_id' => $aulaId,
@@ -107,11 +148,36 @@ class ObtenerAsignacionesCampusService
         return compact('aulas', 'asignaciones') + ['es_docente' => $esDocente];
     }
 
+    private function necesitaIntento(AulaEvaluacion $evaluacion, int $matriculaId, array $condiciones): bool
+    {
+        $intentos = $evaluacion->intentos->where('matricula_id', $matriculaId);
+        $activo = $intentos->firstWhere('estado', 'en_curso');
+        if ($activo && now()->lt($activo->vence_at)) {
+            return true;
+        }
+
+        // Una repetición opcional después del envío no es trabajo pendiente.
+        return ! $intentos->contains('estado', 'enviado')
+            && (! $condiciones['desde'] || now()->gte($condiciones['desde']))
+            && (! $condiciones['cierre_efectivo'] || now()->lt($condiciones['cierre_efectivo']))
+            && ($condiciones['intentos'] === null || $intentos->count() < $condiciones['intentos']);
+    }
+
+    private function necesitaEnvio(?AulaTareaEntrega $entrega): bool
+    {
+        $ultima = $entrega?->versiones->sortByDesc('numero_intento')->first();
+
+        return ! $ultima || $ultima->estado === 'borrador' || $ultima->devuelta_at !== null;
+    }
+
     /** @return array{clave: string, etiqueta: string, icono: string} */
     private function estadoTarea(AulaTarea $tarea, ?int $matriculaId, bool $esDocente, array $condiciones): array
     {
         if (! $esDocente && $matriculaId) {
             $entrega = $tarea->entregas->firstWhere('matricula_id', $matriculaId);
+            if ($condiciones['editable'] ?? false) {
+                return $this->estado('en_curso');
+            }
             $version = $entrega?->versiones
                 ->where('estado', 'enviada')->sortByDesc('numero_intento')->first();
             if ($version?->calificada_at) {
@@ -141,8 +207,7 @@ class ObtenerAsignacionesCampusService
                 return $this->estado('en_curso');
             }
             if ($intento?->estado === 'enviado') {
-                $revisada = $intento->preguntas->isNotEmpty()
-                    && $intento->preguntas->every(fn ($pregunta) => $pregunta->puntos_obtenidos !== null);
+                $revisada = $intento->preguntas_exists && ! $intento->sin_revisar;
                 $publicable = $revisada && match ($evaluacion->modo_resultados) {
                     'inmediato' => true,
                     'manual' => $evaluacion->resultados_liberados_at !== null,
@@ -164,6 +229,9 @@ class ObtenerAsignacionesCampusService
     /** @return array{clave: string, etiqueta: string, icono: string} */
     private function estadoPorDisponibilidad(string $estadoContenido, mixed $inicio, mixed $cierre, bool $esDocente): array
     {
+        if ($esDocente && $estadoContenido !== 'publicado') {
+            return $this->estado('borrador');
+        }
         if ($estadoContenido !== 'publicado' || ($inicio && $inicio->isFuture())) {
             return $this->estado('pendiente');
         }
@@ -178,6 +246,7 @@ class ObtenerAsignacionesCampusService
     private function estado(string $clave): array
     {
         return match ($clave) {
+            'borrador' => ['clave' => $clave, 'etiqueta' => 'Borrador', 'icono' => 'bi-pencil'],
             'en_curso' => ['clave' => $clave, 'etiqueta' => 'En curso', 'icono' => 'bi-play-circle'],
             'entregada' => ['clave' => $clave, 'etiqueta' => 'Entregada', 'icono' => 'bi-send-check'],
             'en_revision' => ['clave' => $clave, 'etiqueta' => 'En revisión', 'icono' => 'bi-hourglass-split'],

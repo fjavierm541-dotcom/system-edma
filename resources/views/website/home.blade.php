@@ -73,6 +73,14 @@
                             'src' => asset('images/website/hero-students.jpg'),
                             'alt' => 'Estudiante de Edumerican Academy aprendiendo inglés',
                         ],
+                        [
+                            'src' => asset('images/website/gallery/gallery-01.jpg'),
+                            'alt' => 'Estudiantes participando en una clase de inglés',
+                        ],
+                        [
+                            'src' => asset('images/website/gallery/gallery-04.jpg'),
+                            'alt' => 'Docente acompañando el proceso de aprendizaje',
+                        ],
                     ];
                 @endphp
 

@@ -12,6 +12,7 @@ use App\Models\Matricula;
 use App\Services\Campus\Aulas\AutorizarAulaVirtualService;
 use App\Services\Campus\Aulas\ResolverActorCampusService;
 use App\Services\Campus\Calificaciones\GestionarCalificacionesCampusService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -65,6 +66,7 @@ class CalificacionCampusController extends Controller
                 ->orderBy('id')
                 ->get();
             $calificaciones = AulaCalificacion::query()
+                ->withMax('historial as ultima_revision', 'id')
                 ->whereIn('aula_actividad_id', $actividades->pluck('id'))
                 ->get()
                 ->keyBy(fn (AulaCalificacion $nota) => $nota->aula_actividad_id.'-'.$nota->matricula_id);
@@ -143,6 +145,39 @@ class CalificacionCampusController extends Controller
         $servicio->cambiarEstadoActividad($aulaVirtual, $aulaActividad, $datos['estado']);
 
         return back()->with('success', 'La visibilidad de la actividad fue actualizada.');
+    }
+
+    public function guardarLote(
+        Request $request,
+        AulaVirtual $aulaVirtual,
+        AulaActividad $aulaActividad,
+        GestionarCalificacionesCampusService $servicio
+    ): JsonResponse {
+        $user = $this->autorizar($request, $aulaVirtual, 'manage');
+        $datos = $request->validate([
+            'filas' => ['required', 'array', 'min:1'],
+            'filas.*' => ['required', 'array:version,estado,puntos_obtenidos,retroalimentacion,motivo'],
+            'filas.*.version' => ['required', 'string', 'size:64'],
+            'filas.*.estado' => ['required', Rule::in(['pendiente', 'calificada', 'no_entregada', 'exonerada'])],
+            'filas.*.puntos_obtenidos' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'required_if:filas.*.estado,calificada'],
+            'filas.*.retroalimentacion' => ['nullable', 'string', 'max:16000'],
+            'filas.*.motivo' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'filas.*.puntos_obtenidos.required_if' => 'Escribe los puntos obtenidos.',
+            'filas.*.puntos_obtenidos.numeric' => 'Escribe un valor numérico.',
+            'filas.*.puntos_obtenidos.decimal' => 'Usa hasta dos decimales.',
+            'filas.*.puntos_obtenidos.min' => 'Los puntos no pueden ser negativos.',
+        ]);
+        $filas = $datos['filas'];
+        foreach (array_keys($filas) as $id) {
+            abort_unless(is_int($id) && $id > 0, 422);
+        }
+        $guardadas = $servicio->guardarLote($aulaVirtual, $aulaActividad, $user, $filas);
+        foreach ($guardadas as $id => $fila) {
+            $guardadas[$id]['publicacion'] = route('campus.aulas.calificaciones.publicar', [$aulaVirtual, $fila['id']]);
+        }
+
+        return response()->json(compact('guardadas'));
     }
 
     public function guardarNota(Request $request, AulaVirtual $aulaVirtual, AulaActividad $aulaActividad, Matricula $matricula, GestionarCalificacionesCampusService $servicio): RedirectResponse

@@ -204,3 +204,9 @@ Modelo: `AulaTareaHistorialPuntuacion`; migración: `create_aula_tarea_historial
 
 **Reglas:** Solo agregar; motivo obligatorio. Correcciones de puntuación/retroalimentación por intento en transacción incluso si consolidada no cambia.
 
+
+## Continuidad de entregas y revisión · 16.13.A
+
+ObtenerAsignacionesCampusService alimenta ambos listados. DisponibilidadEntrega aplica condiciones individuales, apertura, cierre, modalidades, intentos y reenvío en consulta y bajo bloqueo al guardar. Los enlaces y adjuntos se resuelven desde la versión en borrador. Al reemplazar, se verifica tras la confirmación de la transacción si el archivo anterior quedó huérfano.
+
+El detalle docente admite pendientes=1 y version con el identificador de una versión enviada de esa tarea. Tras la revisión se mantiene visible el intento seleccionado, identificado con su nuevo estado. Al volver a aplicar el filtro se muestran solo los pendientes.

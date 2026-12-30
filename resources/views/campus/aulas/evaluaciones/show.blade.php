@@ -77,13 +77,65 @@
 
             <section class="campus-module-panel" aria-labelledby="attempts-title">
                 <div class="campus-sections__heading"><div><span class="campus-welcome__eyebrow">Seguimiento</span><h2 id="attempts-title">Intentos realizados</h2><p>Consulta respuestas y completa las revisiones manuales pendientes.</p></div></div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    <strong>Intentos pendientes de revisión: {{ $cola->count() }}</strong>
+                    @if($cola->isEmpty())
+                        <span role="status">No quedan intentos pendientes.</span>
+                    @else
+                        <a class="btn btn-sm btn-primary" href="#revision-{{ $cola->first()->id }}" data-siguiente>Siguiente pendiente</a>
+                    @endif
+                    <a class="btn btn-sm btn-outline-primary" href="{{ request()->fullUrlWithQuery(['revision' => $filtroRevision === 'todos' ? 'pendientes' : 'todos']) }}#attempts-title">{{ $filtroRevision === 'todos' ? 'Solo pendientes' : 'Mostrar todos' }}</a>
+                </div>
+                <p id="aviso-revision" class="text-warning-emphasis" role="status"></p>
+                @push('scripts')
+                    <script>
+                        (() => {
+                            const revisiones = [...document.querySelectorAll('.campus-evaluation-review')];
+                            const aviso = document.getElementById('aviso-revision');
+                            let guardando = null;
+                            const pendiente = () => revisiones.find(form => form !== guardando &&
+                                [...form.querySelectorAll('input:not([type=hidden]),textarea')].some(campo => campo.value !== ''));
+                            function proteger(evento) {
+                                const abierto = pendiente();
+                                if (!abierto) return;
+                                evento.preventDefault();
+                                aviso.textContent = 'Guarda la revisión que comenzaste antes de continuar.';
+                                abierto.querySelector('input[type=number]').focus();
+                                aviso.scrollIntoView({block: 'center'});
+                            }
+                            document.querySelectorAll('[data-siguiente]').forEach(enlace => enlace.addEventListener('click', proteger));
+                            for (const form of revisiones) {
+                                form.addEventListener('focusin', () => {
+                                    const otro = pendiente();
+                                    if (otro && otro !== form) {
+                                        aviso.textContent = 'Termina la revisión que comenzaste antes de editar otra respuesta.';
+                                        otro.querySelector('input[type=number]').focus();
+                                        aviso.scrollIntoView({block: 'center'});
+                                    }
+                                });
+                                form.addEventListener('submit', evento => {
+                                    guardando = form;
+                                    proteger(evento);
+                                    if (evento.defaultPrevented) guardando = null;
+                                });
+                            }
+                            window.addEventListener('beforeunload', evento => {
+                                if (!pendiente()) return;
+                                evento.preventDefault();
+                                evento.returnValue = '';
+                            });
+                            window.addEventListener('pageshow', () => { guardando = null; });
+                        })();
+                    </script>
+                @endpush
                 <div class="campus-evaluation-attempts">
                     @forelse($intentos->sortByDesc('id') as $intento)
                         @php
-                            $pendientes = $intento->preguntas->whereNull('puntos_obtenidos');
+                            $pendientes = $intento->estado === 'enviado' ? $intento->preguntas->whereNull('puntos_obtenidos') : collect();
+                            $posicion = $cola->search(fn ($item) => $item->id === $intento->id);
                         @endphp
-                        <article class="campus-evaluation-attempt-card">
-                            <header><div><strong>{{ $intento->matricula?->estudiante?->persona?->nombre_completo ?? $intento->matricula?->codigo_matricula }}</strong><small>Intento {{ $intento->numero_intento }} · {{ str($intento->estado)->replace('_', ' ')->title() }}</small></div><span class="badge {{ $pendientes->isEmpty() ? 'text-bg-success' : 'text-bg-warning' }}">{{ $pendientes->isEmpty() ? 'Revisado' : $pendientes->count().' pendiente(s)' }}</span></header>
+                        <article id="revision-{{ $intento->id }}" style="scroll-margin-top: 6rem" class="campus-evaluation-attempt-card">
+                            <header><div><strong>{{ $intento->matricula?->estudiante?->persona?->nombre_completo ?? $intento->matricula?->codigo_matricula }}</strong><small>Intento {{ $intento->numero_intento }} · {{ str($intento->estado)->replace('_', ' ')->title() }}</small></div><span class="badge {{ $pendientes->isEmpty() ? 'text-bg-success' : 'text-bg-warning' }}">{{ $intento->estado !== 'enviado' ? 'Sin enviar' : ($pendientes->isEmpty() ? 'Revisado' : $pendientes->count().' '.($pendientes->count() === 1 ? 'pendiente' : 'pendientes')) }}</span></header>
                             <p class="campus-evaluation-attempt-score">{{ number_format((float) $intento->preguntas->whereNotNull('puntos_obtenidos')->sum('puntos_obtenidos'), 2) }} puntos revisados</p>
                             @if($intento->estado === 'enviado')
                                 @foreach($intento->preguntas as $respuestaArchivo)
@@ -95,17 +147,28 @@
                                 @endforeach
                             @endif
                             @foreach($pendientes as $respuesta)
-                                <form class="campus-evaluation-review" method="POST" action="{{ route('campus.aulas.evaluaciones.calificar', [$aula, $evaluacion, $respuesta]) }}">@csrf @method('PUT')
+                                <form class="campus-evaluation-review" method="POST" action="{{ route('campus.aulas.evaluaciones.calificar', [$aula, $evaluacion, $respuesta, ...request()->only(['revision', 'buscar_excepcion', 'matricula_excepcion', 'editar_excepcion'])]) }}">@csrf @method('PUT')
+                                    <input type="hidden" name="respuesta_actual" value="{{ $respuesta->id }}">
+                                    @php $recuperar = (int) old('respuesta_actual') === $respuesta->id; @endphp
+                                    @if($recuperar && $errors->any())
+                                        <span role="alert" class="text-danger campus-form-span">{{ $errors->first() }}</span>
+                                    @endif
                                     <div class="campus-evaluation-review__answer"><small>Respuesta {{ $respuesta->orden }}</small><p>{{ $respuesta->respuesta_texto ?: ($respuesta->archivos->isNotEmpty() ? 'Archivo adjunto' : 'Sin respuesta textual') }}</p></div>
-                                    <label>Puntos<input class="form-control" type="number" step="0.01" min="0" max="{{ $respuesta->evaluacionPregunta->puntos_maximos }}" name="puntos_obtenidos" required></label>
-                                    <label>Motivo<input class="form-control" name="motivo" maxlength="2000" required></label>
-                                    <label class="campus-form-span">Retroalimentación<textarea class="form-control" name="retroalimentacion" rows="2" maxlength="16000"></textarea></label>
+                                    <label>Puntos<input class="form-control" type="number" step="0.01" min="0" max="{{ $respuesta->evaluacionPregunta->puntos_maximos }}" name="puntos_obtenidos" value="{{ $recuperar ? old('puntos_obtenidos') : null }}" required></label>
+                                    <label>Motivo<input class="form-control" name="motivo" value="{{ $recuperar ? old('motivo') : null }}" maxlength="2000" required></label>
+                                    <label class="campus-form-span">Retroalimentación<textarea class="form-control" name="retroalimentacion" rows="2" maxlength="16000">{{ $recuperar ? old('retroalimentacion') : null }}</textarea></label>
                                     <button class="campus-sections__submit">Guardar revisión</button>
+                                    <small>Al guardar se abrirá la próxima respuesta pendiente.</small>
                                 </form>
                             @endforeach
+                            @if($posicion !== false && $cola->count() > 1)
+                                <a class="btn btn-outline-primary m-3" data-siguiente href="#revision-{{ $cola[($posicion + 1) % $cola->count()]->id }}">Siguiente pendiente</a>
+                            @endif
                         </article>
                     @empty
-                        <div class="campus-empty-state"><span><i class="bi bi-inbox"></i></span><h3>No hay intentos entregados</h3><p>Los intentos estudiantiles aparecerán aquí.</p></div>
+                        @if($filtroRevision === 'todos')
+                            <div class="campus-empty-state"><span><i class="bi bi-inbox"></i></span><h3>No hay intentos entregados</h3><p>Los intentos estudiantiles aparecerán aquí.</p></div>
+                        @endif
                     @endforelse
                 </div>
             </section>

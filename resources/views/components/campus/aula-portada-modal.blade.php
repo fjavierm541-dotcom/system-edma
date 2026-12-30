@@ -73,6 +73,15 @@
                             </label>
                             <label for="campusPortadaImagen" class="form-label small">{{ $imagenActual ? 'Reemplazar imagen' : 'Seleccionar imagen' }}</label>
                             <input class="form-control" id="campusPortadaImagen" type="file" name="imagen" accept="image/jpeg,image/png,image/webp" data-cover-upload aria-describedby="campusPortadaAyuda">
+                            <div class="d-md-none mt-2" data-cover-mobile hidden>
+                                <span class="small fw-semibold">Vista previa del recorte</span>
+                                <div class="campus-cover-preview mt-1">
+                                    <img alt="Vista previa de la portada personalizada">
+                                    <div class="campus-cover-preview__text">
+                                        <strong>{{ $aula->grupoHistorico?->nombre ?? 'Aula' }}</strong>
+                                    </div>
+                                </div>
+                            </div>
                             <p class="form-text mb-0" id="campusPortadaAyuda">JPEG, PNG o WebP · hasta 3 MB. Se recomienda una imagen horizontal.</p>
                             <p class="text-danger small mt-1 mb-0" data-cover-upload-error role="alert"></p>
                         </fieldset>

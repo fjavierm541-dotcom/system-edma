@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\AulaVirtual;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 use App\Policies\AulaVirtualPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 
@@ -22,6 +24,6 @@ class AuthServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Gate::define('gestionar-talento', fn (User $user) => $user->activo && $user->tieneRolActivo('Administrador'));
     }
 }

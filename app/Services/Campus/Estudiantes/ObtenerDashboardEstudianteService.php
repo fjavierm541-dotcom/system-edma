@@ -6,6 +6,7 @@ use App\Models\AulaVirtual;
 use App\Models\AulaAnuncio;
 use App\Models\Matricula;
 use App\Models\User;
+use App\Services\Campus\Calendario\ObtenerCalendarioCampusService;
 use App\Services\Campus\Aulas\ResolverActorCampusService;
 use App\Services\Campus\Aulas\SincronizarAulasVirtualesService;
 use App\Services\Campus\Asignaciones\ObtenerAsignacionesCampusService;
@@ -17,7 +18,8 @@ class ObtenerDashboardEstudianteService
     public function __construct(
         private readonly ResolverActorCampusService $resolver,
         private readonly SincronizarAulasVirtualesService $sincronizar,
-        private readonly ObtenerAsignacionesCampusService $asignaciones
+        private readonly ObtenerAsignacionesCampusService $asignaciones,
+        private readonly ObtenerCalendarioCampusService $calendario
     ) {}
 
     /** @return array{aulas: Collection, proximasAsignaciones: Collection, anunciosRecientes: Collection} */
@@ -68,9 +70,9 @@ class ObtenerDashboardEstudianteService
 
         $contextoAsignaciones = $this->asignaciones->ejecutar($user);
         $todasAsignaciones = $contextoAsignaciones['asignaciones'];
-        $proximasAsignaciones = $todasAsignaciones
-            ->filter(fn ($asignacion) => $asignacion['fecha'] && $asignacion['fecha']->gte(now()))
-            ->take(4)->values();
+        $proximasAsignaciones = $this->calendario->proximos(
+            $this->calendario->eventos($todasAsignaciones)
+        )->take(4)->values();
         $anunciosRecientes = AulaAnuncio::query()
             ->whereIn('aula_virtual_id', $contextoAsignaciones['aulas']->pluck('id'))
             ->where('estado', 'publicado')

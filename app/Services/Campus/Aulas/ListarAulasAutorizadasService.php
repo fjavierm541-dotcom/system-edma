@@ -16,6 +16,15 @@ class ListarAulasAutorizadasService
         private readonly SincronizarAulasVirtualesService $sincronizar
     ) {}
 
+    public function estadosPermitidos(User $user): array
+    {
+        if ($this->resolver->docente($user)) {
+            return ['preparacion' => 'Preparación', 'activa' => 'Activa', 'cerrada' => 'Cerrada', 'archivada' => 'Archivada'];
+        }
+
+        return $this->resolver->estudiante($user) ? ['activa' => 'Activa', 'cerrada' => 'Cerrada'] : [];
+    }
+
     public function ejecutar(User $user, ?string $buscar, ?string $estado): LengthAwarePaginator
     {
         $gruposDocente = [];

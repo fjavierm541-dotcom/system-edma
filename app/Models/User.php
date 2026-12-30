@@ -64,6 +64,11 @@ class User extends Authenticatable
         );
     }
 
+    public function postulacionesLaboralesRevisadas(): HasMany
+    {
+        return $this->hasMany(PostulacionLaboral::class, 'revisada_por');
+    }
+
     public function contenidosAulaCreados(): HasMany
     {
         return $this->hasMany(AulaContenido::class, 'creado_por');

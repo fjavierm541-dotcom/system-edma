@@ -89,3 +89,7 @@ Modelo: `AulaContenido`; migración: `create_aula_contenidos_table`.
 
 **Reglas:** Tipos material/tarea/evaluacion/foro/actividad_manual; estado borrador/publicado. Validar tipo y subtipo correspondiente antes de publicar; publicación y visibilidad condicionadas a sección y aula. No duplicar título/descripcion en subtipos. Soft delete conserva referencias. Orden positivo.
 
+
+### 16.13.C · 29 de diciembre de 2026
+
+ListarAulasAutorizadasService::estadosPermitidos suministra las opciones y la lista de validación de Mis aulas. El docente conserva preparación, activa, cerrada y archivada. El estudiante dispone de activa y cerrada. La consulta aplica además la matrícula y el plazo de acceso. La miniatura junto al selector móvil comparte la URL temporal de la vista previa, con recorte centrado y liberación al reemplazar o cerrar.

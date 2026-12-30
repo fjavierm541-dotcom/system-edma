@@ -34,6 +34,11 @@ class Pais extends Model
     |--------------------------------------------------------------------------
     */
 
+    public function postulacionesLaborales(): HasMany
+    {
+        return $this->hasMany(PostulacionLaboral::class, 'pais_nacionalidad_id');
+    }
+
     public function personasResidentes(): HasMany
     {
         return $this->hasMany(

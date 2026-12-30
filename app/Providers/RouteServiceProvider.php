@@ -24,6 +24,17 @@ class RouteServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        RateLimiter::for('talento', function (Request $request) {
+            return Limit::perMinute(5)->by($request->ip())->response(function (Request $request, array $headers) {
+                $request->flashExcept('_token', 'cv');
+
+                return response()->view('website.talento', [
+                    'paises' => \App\Models\Pais::activos()->ordenados()->get(),
+                    'limiteAlcanzado' => true,
+                ], 429, $headers);
+            });
+        });
+
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });

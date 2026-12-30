@@ -391,7 +391,7 @@
 
 
                 <a
-                    href="#"
+                    href="{{ route('website.talento.create') }}"
                     class="edma-job-opening__button"
                 >
                     POSTULARME
@@ -577,7 +577,7 @@
                 <div class="edma-jobs-cta__actions">
 
                     <a
-                        href="#"
+                        href="{{ route('website.talento.create') }}"
                         class="edma-jobs-cta__primary"
                     >
                         Compartir mi perfil

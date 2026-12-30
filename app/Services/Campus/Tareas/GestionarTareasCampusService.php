@@ -172,9 +172,6 @@ class GestionarTareasCampusService
                     ->lockForUpdate()
                     ->findOrFail($matricula->id);
                 $ahora = now();
-                if ($tareaBloqueada->disponible_desde && $ahora->lt($tareaBloqueada->disponible_desde)) {
-                    throw ValidationException::withMessages(['entrega' => 'La tarea todavía no está disponible.']);
-                }
 
                 $entrega = AulaTareaEntrega::query()->firstOrCreate([
                     'aula_tarea_id' => $tareaBloqueada->id,
@@ -182,30 +179,16 @@ class GestionarTareasCampusService
                 ]);
                 $entrega = AulaTareaEntrega::query()->lockForUpdate()->findOrFail($entrega->id);
                 $condiciones = CondicionesIndividualesCampusService::tarea($tareaBloqueada, $entrega->excepciones()->whereNull('revocado_at')->get(), $aulaBloqueada);
-                $cierre = $condiciones['cierre_efectivo'];
-                if ($cierre && $ahora->gt($cierre)) {
-                    throw ValidationException::withMessages(['entrega' => 'El período de entrega ha finalizado.']);
+                $entrega->load('versiones');
+                $impedimento = DisponibilidadEntrega::impedimento($aulaBloqueada, $tareaBloqueada, $entrega, $condiciones);
+                if ($impedimento !== null) {
+                    throw ValidationException::withMessages(['entrega' => $impedimento]);
                 }
-
                 $limite = $condiciones['limite'];
-
-                $enviadas = $entrega->versiones()->where('estado', 'enviada')->count();
-                $maximo = $condiciones['intentos'];
-                if ($maximo !== null) {
-                    if ($enviadas >= $maximo) {
-                        throw ValidationException::withMessages(['entrega' => 'Ya utilizaste todos los intentos disponibles.']);
-                    }
-                }
-                $correccionSolicitada = $entrega->versiones()->whereNotNull('devuelta_at')->exists();
-                if (
-                    $enviadas > 0
-                    && ! $condiciones['reenvio']
-                    && ! $correccionSolicitada
-                ) {
-                    throw ValidationException::withMessages(['entrega' => 'Esta tarea no admite reenvíos voluntarios.']);
-                }
-
                 $version = $entrega->versiones()->where('estado', 'borrador')->lockForUpdate()->first();
+                if (isset($datos['borrador_id']) && (int) $datos['borrador_id'] !== (int) $version?->id) {
+                    throw ValidationException::withMessages(['entrega' => 'El intento cambió. Vuelve a abrir la tarea antes de continuar.']);
+                }
                 if (! $version) {
                     $version = $entrega->versiones()->create([
                         'numero_intento' => ((int) $entrega->versiones()->max('numero_intento')) + 1,
@@ -224,14 +207,30 @@ class GestionarTareasCampusService
                     throw ValidationException::withMessages(['archivo' => 'Este tipo de archivo no está habilitado para la tarea.']);
                 }
 
-                $version->update(['contenido_texto' => $datos['contenido_texto'] ?? $version->contenido_texto]);
-                if (filled($datos['url_externa'] ?? null)) {
-                    $version->enlaces()->create([
-                        'url_externa' => $datos['url_externa'],
-                        'orden' => ((int) $version->enlaces()->max('orden')) + 1,
-                    ]);
+                if (array_key_exists('contenido_texto', $datos) && $modalidades->contains('texto')) {
+                    $version->update(['contenido_texto' => $datos['contenido_texto']]);
                 }
-                if ($archivoNuevo) {
+                foreach ($datos['enlaces'] ?? [] as $id => $url) {
+                    if (! $modalidades->contains('enlace') || ! ctype_digit((string) $id)) {
+                        throw ValidationException::withMessages(['enlaces' => 'Enlace no permitido.']);
+                    }
+                    $version->enlaces()->findOrFail($id)->update(['url_externa' => $url]);
+                }
+                if (filled($datos['url_externa'] ?? null)) {
+                    $version->enlaces()->firstOrCreate(
+                        ['url_externa' => $datos['url_externa']],
+                        ['orden' => ((int) $version->enlaces()->max('orden')) + 1]
+                    );
+                }
+                if (filled($datos['reemplazar'] ?? null)) {
+                    if (! $archivoNuevo) {
+                        throw ValidationException::withMessages(['archivo' => 'Selecciona el archivo de reemplazo.']);
+                    }
+                    $vinculo = $version->archivos()->lockForUpdate()->findOrFail($datos['reemplazar']);
+                    $anterior = $vinculo->archivo;
+                    $vinculo->update(['archivo_id' => $archivoNuevo->id]);
+                    DB::afterCommit(fn () => $this->archivos->eliminarSiHuerfano($anterior));
+                } elseif ($archivoNuevo) {
                     $version->archivos()->create([
                         'archivo_id' => $archivoNuevo->id,
                         'orden' => ((int) $version->archivos()->max('orden')) + 1,

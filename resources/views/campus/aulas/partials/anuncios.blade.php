@@ -13,7 +13,7 @@
 
     <div class="campus-resource-grid">
         @forelse ($anuncios as $anuncio)
-            <article class="campus-resource-card">
+            <article class="campus-resource-card" id="anuncio-{{ $anuncio->id }}" tabindex="-1" data-anuncio>
                 <div class="campus-resource-card__title">
                     <i class="bi bi-megaphone" aria-hidden="true"></i>
                     <div>
@@ -69,4 +69,44 @@
             </form>
         </div></div>
     </div>
+@endif
+
+@if($anuncios->isNotEmpty())
+    @push('styles')
+        <style>
+            [data-anuncio] { scroll-margin-top: 6rem; }
+            [data-anuncio].anuncio-seleccionado { outline: 3px solid var(--campus-accent, #d4aa45); outline-offset: 2px; }
+        </style>
+    @endpush
+    @push('scripts')
+        <script>
+            (() => {
+                let temporizador;
+                function abrirAnuncio() {
+                    const id = location.hash.slice(1);
+                    if (!/^anuncio-[0-9]+$/.test(id)) return;
+                    const anuncio = document.getElementById(id);
+                    if (!anuncio?.hasAttribute('data-anuncio')) return;
+
+                    const destacar = () => {
+                        clearTimeout(temporizador);
+                        document.querySelector('[data-anuncio].anuncio-seleccionado')?.classList.remove('anuncio-seleccionado');
+                        anuncio.focus({preventScroll: true});
+                        anuncio.scrollIntoView({block: 'center', behavior: 'instant'});
+                        anuncio.classList.add('anuncio-seleccionado');
+                        temporizador = setTimeout(() => anuncio.classList.remove('anuncio-seleccionado'), 3000);
+                    };
+                    const contenedor = anuncio.closest('.collapse:not(.show)');
+                    if (contenedor) {
+                        contenedor.addEventListener('shown.bs.collapse', destacar, {once: true});
+                        window.bootstrap.Collapse.getOrCreateInstance(contenedor, {toggle: false}).show();
+                    } else {
+                        destacar();
+                    }
+                }
+                window.addEventListener('load', abrirAnuncio);
+                window.addEventListener('hashchange', abrirAnuncio);
+            })();
+        </script>
+    @endpush
 @endif

@@ -157,3 +157,17 @@ Casos mínimos: permisos de estudiantes distintos y docentes no asignados; cambi
 
 ## Etapa 3 — interfaz
 Desarrollar portales por funcionalidades solo después de validar esquema y reglas. No es parte del primer encargo a Codex.
+
+## 16.13.A · 29 de diciembre de 2026
+
+Implementación de fechas efectivas, acceso a pendientes, continuación de borradores y listado conjunto por aula. Pendientes de validación HTTP en system_edma_testing y comprobación visual móvil. Los bloques B y C quedan fuera de esta entrega.
+
+## 16.13.B · 29 de diciembre de 2026
+
+Registro rápido de asistencia, guardado conjunto de calificaciones internas y revisión consecutiva de intentos. La ruta campus.aulas.calificaciones.lote exige la versión de cada fila modificada. Ante un conflicto se revierte el lote y se identifica la fila. La vista de evaluación admite revision=pendientes y conserva el filtro al guardar. Validación focalizada con transacciones en system_edma_testing.
+
+## 16.13.C · 29 de diciembre de 2026
+
+Resumen efectivo antes de importar, acceso directo a anuncios, filtro por rol y previsualización móvil de portadas. Pruebas HTTP focalizadas en system_edma_testing y revisión en Edge a 360 y 390 px.
+
+**Cierre técnico del punto 16.13.** Se validaron A (asignaciones y entregas), B (asistencia, calificaciones y revisión) y C (importación, anuncios, filtros y portadas). El cierre se limita a las once recomendaciones aprobadas.

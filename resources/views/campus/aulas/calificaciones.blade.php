@@ -48,29 +48,42 @@
                                 <button class="btn btn-sm btn-outline-primary">{{ $actividad->contenido->estado === 'publicado' ? 'Ocultar actividad' : 'Publicar actividad' }}</button>
                             </form>
                         @endif
-                        <div class="campus-grade-list">
+                        <div class="campus-grade-list" data-libro>
                             @foreach ($matriculas as $matricula)
                                 @php $nota = $calificaciones->get($actividad->id.'-'.$matricula->id); @endphp
-                                <form method="POST" action="{{ route('campus.aulas.calificaciones.guardar', [$aula, $actividad, $matricula]) }}" class="campus-grade-row">
-                                    @csrf @method('PUT')
-                                    <strong>{{ $matricula->estudiante?->persona?->nombre_completo ?? 'Estudiante' }}</strong>
-                                    <select name="estado" @disabled(!$puedeCalificar)>
+                                @php
+                                    $editable = $puedeCalificar && ($nota || (! $matricula->trashed() && in_array($matricula->estado, ['activa', 'finalizada'], true)));
+                                    $requiereMotivo = $nota?->publicada_at || in_array($nota?->origen_puntuacion, ['tarea', 'evaluacion'], true);
+                                @endphp
+                                <div class="campus-grade-row" data-fila="{{ $matricula->id }}"
+                                     data-version="{{ $editable ? \App\Services\Campus\Calificaciones\GestionarCalificacionesCampusService::versionFila($actividad, $matricula->id, $nota) : '' }}">
+                                    <strong>{{ $matricula->estudiante?->persona?->nombre_completo ?? 'Estudiante' }} <small class="text-primary" data-modificada hidden>Modificada</small></strong>
+                                    <select aria-label="Estado" name="estado" @disabled(!$editable)>
                                         @foreach (['pendiente' => 'Pendiente', 'calificada' => 'Calificada', 'no_entregada' => 'No entregada', 'exonerada' => 'Exonerada'] as $valor => $etiqueta)
                                             <option value="{{ $valor }}" @selected(($nota?->estado ?? 'pendiente') === $valor)>{{ $etiqueta }}</option>
                                         @endforeach
                                     </select>
-                                    <input type="number" name="puntos_obtenidos" min="0" max="{{ $actividad->puntos_maximos }}" step="0.01" value="{{ $nota?->puntos_obtenidos }}" placeholder="Puntos" @disabled(!$puedeCalificar)>
-                                    <input name="retroalimentacion" value="{{ $nota?->retroalimentacion }}" placeholder="Observación" @disabled(!$puedeCalificar)>
-                                    @if ($nota?->publicada_at)<input name="motivo" placeholder="Motivo si corriges" @disabled(!$puedeCalificar)>@endif
-                                    @if ($puedeCalificar)<button class="btn btn-sm btn-primary">Guardar</button>@endif
-                                </form>
-                                @if ($nota && $puedeCalificar)
-                                    <form method="POST" action="{{ route('campus.aulas.calificaciones.publicar', [$aula, $nota]) }}" class="campus-grade-publish">
-                                        @csrf @method('PATCH')<input type="hidden" name="publicar" value="{{ $nota->publicada_at ? 0 : 1 }}">
-                                        <button class="btn btn-sm btn-link">{{ $nota->publicada_at ? 'Ocultar al estudiante' : 'Publicar al estudiante' }}</button>
+                                    <input type="number" aria-label="Puntos" name="puntos_obtenidos" min="0" max="{{ $actividad->puntos_maximos }}" step="0.01" value="{{ $nota?->puntos_obtenidos }}" placeholder="Puntos" @disabled(!$editable)>
+                                    <input aria-label="Retroalimentación" name="retroalimentacion" value="{{ $nota?->retroalimentacion }}" placeholder="Observación" @disabled(!$editable)>
+                                    @if ($requiereMotivo)
+                                        <input name="motivo" aria-label="Motivo de corrección" placeholder="Motivo de corrección" maxlength="2000" @disabled(!$editable)>
+                                    @endif
+                                    <small class="text-danger text-break" style="grid-column:1/-1" data-error role="alert"></small>
+                                </div>
+                                @if ($editable)
+                                    <form method="POST" @if($nota) action="{{ route('campus.aulas.calificaciones.publicar', [$aula, $nota]) }}" @else hidden @endif class="campus-grade-publish">
+                                        @csrf @method('PATCH')<input type="hidden" name="publicar" value="{{ $nota?->publicada_at ? 0 : 1 }}">
+                                        <button class="btn btn-sm btn-link">{{ $nota?->publicada_at ? 'Ocultar al estudiante' : 'Publicar al estudiante' }}</button>
                                     </form>
                                 @endif
                             @endforeach
+                            @if($puedeCalificar && $matriculas->isNotEmpty())
+                                <form method="POST" action="{{ route('campus.aulas.calificaciones.lote', [$aula, $actividad]) }}" class="d-flex flex-wrap gap-2 align-items-center justify-content-between p-3 bg-white border-top sticky-bottom" data-guardar>
+                                    @csrf @method('PUT')
+                                    <span class="small" role="status" data-resumen>Sin cambios pendientes</span>
+                                    <button class="btn btn-primary" disabled>Guardar cambios</button>
+                                </form>
+                            @endif
                         </div>
                     </article>
                 @empty
@@ -152,3 +165,9 @@
         });
     </script>
 @endpush
+
+@if($puedeCalificar)
+    @push('scripts')
+        @include('campus.aulas.calificaciones-lote')
+    @endpush
+@endif

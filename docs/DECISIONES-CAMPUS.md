@@ -190,3 +190,17 @@ La enumeración exacta del diccionario da 17 columnas en aula_evaluaciones y 12 
 - Administración supervisa las aulas desde Gestión académica del Portal, mediante la sesión `web` y el rol Administrador activo. La consulta institucional incluye indicadores, filtros, datos académicos, cantidades de contenidos y apariencia seleccionada. Las imágenes personalizadas se identifican por su modalidad privada; los archivos, respuestas, entregas y calificaciones individuales quedan protegidos por H04/H05 y las políticas contextuales de Campus.
 - Se identifican grupos con asignación docente activa sin aula y su elegibilidad. La sincronización explícita reutiliza los servicios del ciclo de vida y preserva su idempotencia; la consulta no altera los estados. Administración mantiene el acceso a la gestión académica del grupo existente, cuya operación es independiente de la gestión pedagógica docente.
 - Se adopta «Evaluaciones» como denominación general visible, «Crear evaluación» como acción de creación y Examen/Quiz para los tipos correspondientes. Se conservan rutas, tipos internos y el constructor. Validación focalizada: 9 pruebas y 541 aserciones satisfactorias.
+
+## 29 de diciembre de 2026 · 16.13.A
+
+Las asignaciones del aula reúnen tareas y evaluaciones con las mismas condiciones individuales que el listado general. El estudiante edita exclusivamente su borrador. Guardarlo conserva los adjuntos salvo reemplazo explícito y el envío consume un intento. La revisión docente identifica la versión enviada dentro de la tarea y conserva el filtro al regresar.
+
+## 29 de diciembre de 2026 · 16.13.B
+
+El registro masivo de asistencia solo marca estudiantes pendientes antes de confirmar. El docente guarda las filas modificadas por actividad interna en una transacción, con control de edición concurrente y auditoría por estudiante. La publicación conserva su acción independiente. La revisión consecutiva cuenta intentos enviados con respuestas sin puntuar y prioriza completar el intento abierto.
+
+## 29 de diciembre de 2026 · 16.13.C
+
+El resumen de importación y la copia usan el mismo conjunto de contenidos. Las selecciones de sección, tipo y elemento se unen sin duplicados. Las dependencias se indican por separado. Si cambia el conjunto confirmado se requiere otra revisión. Se conservan el acceso histórico autorizado, la protección de archivos y la confirmación de uso único.
+
+Los anuncios recientes apuntan a su tarjeta dentro de Contenidos. Mis aulas valida los estados según el rol. El estudiante puede filtrar activas y cerradas, siempre dentro de la ventana autorizada. La vista previa de imagen móvil es local hasta guardar.

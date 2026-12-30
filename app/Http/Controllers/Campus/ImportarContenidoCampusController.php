@@ -8,6 +8,7 @@ use App\Services\Campus\Aulas\AutorizarAulaVirtualService;
 use App\Services\Campus\Aulas\ImportarContenidoAulaService;
 use App\Services\Campus\Aulas\ObtenerAulasAutorizadasCampusService;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -59,12 +60,21 @@ class ImportarContenidoCampusController extends Controller
         ]);
     }
 
-    public function store(Request $request, AulaVirtual $aulaVirtual, ImportarContenidoAulaService $importar): RedirectResponse
+    public function resumen(Request $request, AulaVirtual $aulaVirtual, ImportarContenidoAulaService $importar): JsonResponse
+    {
+        [$actor, $origen, $datos] = $this->validarSeleccion($request, $aulaVirtual, $importar);
+
+        return response()->json($importar->resumen($actor, $aulaVirtual, $origen, $datos))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    private function validarSeleccion(Request $request, AulaVirtual $aulaVirtual, ImportarContenidoAulaService $importar): array
     {
         $actor = $request->user('campus');
         Gate::forUser($actor)->authorize('manageSections', $aulaVirtual);
         $datos = $request->validate([
             'origen' => ['required', 'integer'], 'token' => ['required', 'string', 'max:2048'],
+            'firma' => ['nullable', 'string', 'size:64'],
             'todo' => ['sometimes', 'boolean'],
             'secciones' => ['sometimes', 'array'], 'secciones.*' => ['integer', 'distinct'],
             'contenidos' => ['sometimes', 'array'], 'contenidos.*' => ['integer', 'distinct'],
@@ -82,6 +92,12 @@ class ImportarContenidoCampusController extends Controller
         if (($token['vence'] ?? 0) < now()->timestamp) {
             throw ValidationException::withMessages(['contenidos' => 'La previsualización ha caducado. Vuelve a seleccionar el contenido.']);
         }
+        return [$actor, $origen, $datos, $token];
+    }
+
+    public function store(Request $request, AulaVirtual $aulaVirtual, ImportarContenidoAulaService $importar): RedirectResponse
+    {
+        [$actor, $origen, $datos, $token] = $this->validarSeleccion($request, $aulaVirtual, $importar);
         $resultado = $importar->ejecutar($actor, $aulaVirtual, $origen, $datos, 'campus:importar:'.$token['nonce']);
 
         return redirect()->route('campus.aulas.contenidos', $aulaVirtual)->with('success', $resultado

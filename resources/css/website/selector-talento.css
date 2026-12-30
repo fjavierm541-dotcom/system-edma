@@ -1,0 +1,25 @@
+.edma-talento .talento-regiones {
+    max-height: min(16rem, 38vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.edma-talento #paises-telefono {
+    min-width: 0;
+    border-radius: .8rem;
+    background: rgb(255 255 255 / 98%);
+}
+
+.edma-talento .talento-regiones button {
+    padding: .55rem;
+    border-radius: .5rem;
+}
+
+.edma-talento .talento-regiones button.active {
+    background: var(--edma-blue);
+}
+
+.edma-talento #ejemplo-telefono {
+    margin-top: .35rem;
+    color: var(--edma-blue-light);
+}

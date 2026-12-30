@@ -250,11 +250,19 @@ class EvaluacionCampusController extends Controller
             $resultadosDisponibles = false;
             $puedeIniciar = false;
         }
+        $filtroRevision = $esDocente && $request->query('revision') === 'pendientes' ? 'pendientes' : 'todos';
+        $cola = $esDocente ? $intentos->where('estado', 'enviado')
+            ->filter(fn ($intento) => $intento->preguntas->containsStrict('puntos_obtenidos', null))
+            ->sortByDesc('id')->values() : collect();
+        if ($filtroRevision === 'pendientes') {
+            $intentos = $cola;
+        }
         $this->cargarAula($aulaVirtual);
 
         return view('campus.aulas.evaluaciones.show', [
             'aula' => $aulaVirtual, 'evaluacion' => $aulaEvaluacion, 'esDocente' => $esDocente,
             'matricula' => $matricula, 'intentos' => $intentos,
+            'filtroRevision' => $filtroRevision, 'cola' => $cola,
             'intentosPermitidos' => $intentosPermitidos, 'intentosDisponibles' => $intentosDisponibles,
             'disponibleDesde' => $disponibleDesde, 'cierreAt' => $cierreAt, 'puedeIniciar' => $puedeIniciar,
             'resultadosDisponibles' => $resultadosDisponibles,
@@ -401,7 +409,18 @@ class EvaluacionCampusController extends Controller
         $datos = $request->validate(['puntos_obtenidos' => ['required', 'numeric', 'min:0'], 'retroalimentacion' => ['nullable', 'string', 'max:16000'], 'motivo' => ['required', 'string', 'max:2000']]);
         $servicio->calificarManual($aulaPreguntaIntento, $user, (float) $datos['puntos_obtenidos'], $datos['retroalimentacion'] ?? null, $datos['motivo']);
 
-        return back()->with('success', 'La respuesta fue calificada.');
+        $actual = $aulaPreguntaIntento->aula_evaluacion_intento_id;
+        $pendientes = $aulaEvaluacion->intentos()->where('estado', 'enviado')
+            ->whereHas('preguntas', fn ($query) => $query->whereNull('puntos_obtenidos'))
+            ->orderByDesc('id')->pluck('id');
+        // Se termina primero el intento abierto. Al alcanzar el final se vuelve al inicio.
+        $destino = $pendientes->contains($actual) ? $actual
+            : ($pendientes->first(fn ($id) => $id < $actual) ?? $pendientes->first());
+
+        return redirect()->route('campus.aulas.evaluaciones.show', [
+            $aulaVirtual, $aulaEvaluacion, ...$request->only(['revision', 'buscar_excepcion', 'matricula_excepcion', 'editar_excepcion']),
+        ])->withFragment($destino ? 'revision-'.$destino : 'attempts-title')
+            ->with('success', $destino ? 'Revisión guardada.' : 'Revisión guardada. No quedan intentos pendientes.');
     }
 
     private function validarEvaluacion(Request $request, AulaVirtual $aula): array

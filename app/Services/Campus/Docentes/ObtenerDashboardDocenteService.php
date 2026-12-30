@@ -70,10 +70,7 @@ class ObtenerDashboardDocenteService
 
         $aulaIds = (clone $consultaAulas)->pluck('id');
         $entregasPendientes = AulaTareaEntregaVersion::query()
-            ->where('estado', 'enviada')
-            ->whereNull('calificada_at')
-            ->whereNull('devuelta_at')
-            ->whereHas('entrega.tarea.actividad.contenido.seccion', fn ($query) => $query->whereIn('aula_virtual_id', $aulaIds))
+            ->pendientesDeRevision($aulaIds)
             ->with(['entrega.matricula.estudiante.persona', 'entrega.tarea.actividad.contenido.seccion.aulaVirtual.grupoHistorico'])
             ->orderBy('enviada_at')->limit(4)->get();
         $anunciosRecientes = AulaAnuncio::query()

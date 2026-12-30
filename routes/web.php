@@ -72,6 +72,8 @@ use App\Http\Controllers\Portal\DocumentoPersonaController;
 use App\Http\Controllers\SolicitudInscripcionPublicaController;
 use App\Http\Controllers\WebsiteController;
 use App\Http\Controllers\Website\ContactoController;
+use App\Http\Controllers\Website\PostulacionController;
+use App\Http\Controllers\Portal\BolsaTalentoController;
 use App\Http\Controllers\Website\ProgramaController as WebsiteProgramaController;
 
 
@@ -105,6 +107,12 @@ Route::get(
     '/empleos',
     [WebsiteController::class, 'jobs']
 )->name('website.jobs');
+
+Route::prefix('empleos/postularme')->name('website.talento.')->group(function () {
+    Route::get('/', [PostulacionController::class, 'create'])->name('create');
+    Route::post('/', [PostulacionController::class, 'store'])->middleware('throttle:talento')->name('store');
+    Route::get('confirmacion', [PostulacionController::class, 'confirmacion'])->name('confirmacion');
+});
 
 Route::get(
     '/contacto',
@@ -292,6 +300,15 @@ Route::middleware([
 
         Route::middleware('rol:Administrador')
             ->group(function () {
+
+                Route::prefix('bolsa-de-talento')->name('talento.')->middleware('can:gestionar-talento')
+                    ->controller(BolsaTalentoController::class)->group(function () {
+                        Route::get('/', 'index')->name('index');
+                        Route::get('{id}', 'show')->whereNumber('id')->name('show');
+                        Route::patch('{id}', 'update')->whereNumber('id')->name('update');
+                        Route::get('{id}/cv', 'ver')->whereNumber('id')->name('ver');
+                        Route::get('{id}/cv/descargar', 'descargar')->whereNumber('id')->name('descargar');
+                    });
 
                 /*
                 |--------------------------------------------------------------------------
@@ -1379,6 +1396,7 @@ Route::prefix('campus-edma')
                     ->name('aulas.contenidos');
 
                 Route::get('/aulas/{aulaVirtual}/contenidos/importar', [\App\Http\Controllers\Campus\ImportarContenidoCampusController::class, 'index'])->name('aulas.contenidos.importar');
+                Route::post('/aulas/{aulaVirtual}/contenidos/importar/resumen', [\App\Http\Controllers\Campus\ImportarContenidoCampusController::class, 'resumen'])->name('aulas.contenidos.importar.resumen');
                 Route::post('/aulas/{aulaVirtual}/contenidos/importar', [\App\Http\Controllers\Campus\ImportarContenidoCampusController::class, 'store'])->name('aulas.contenidos.importar.store');
 
                 Route::post('/aulas/{aulaVirtual}/secciones', [AulaSeccionCampusController::class, 'store'])
@@ -1424,6 +1442,8 @@ Route::prefix('campus-edma')
                     ->name('aulas.actividades.update');
                 Route::patch('/aulas/{aulaVirtual}/actividades/{aulaActividad}/estado', [CalificacionCampusController::class, 'estadoActividad'])
                     ->name('aulas.actividades.estado');
+                Route::put('/aulas/{aulaVirtual}/actividades/{aulaActividad}/calificaciones', [CalificacionCampusController::class, 'guardarLote'])
+                    ->name('aulas.calificaciones.lote');
                 Route::put('/aulas/{aulaVirtual}/actividades/{aulaActividad}/matriculas/{matricula}/calificacion', [CalificacionCampusController::class, 'guardarNota'])
                     ->name('aulas.calificaciones.guardar');
                 Route::patch('/aulas/{aulaVirtual}/calificaciones/{aulaCalificacion}/publicacion', [CalificacionCampusController::class, 'publicarNota'])

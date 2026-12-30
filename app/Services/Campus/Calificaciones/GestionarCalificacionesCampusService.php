@@ -118,6 +118,77 @@ class GestionarCalificacionesCampusService
         }, 3);
     }
 
+    public static function versionFila(AulaActividad $actividad, int $matricula, ?AulaCalificacion $nota): string
+    {
+        // El historial distingue incluso dos correcciones en el mismo segundo.
+        return hash_hmac('sha256', serialize([
+            $actividad->id, $actividad->puntos_maximos, $matricula,
+            $nota?->getRawOriginal(), $nota?->ultima_revision,
+        ]), config('app.key'));
+    }
+
+    public function guardarLote(AulaVirtual $aula, AulaActividad $actividad, User $usuario, array $filas): array
+    {
+        return DB::transaction(function () use ($aula, $actividad, $usuario, $filas): array {
+            $this->bloquearAulaCalificable($aula);
+            $actividad = AulaActividad::query()
+                ->whereHas('contenido.seccion', fn ($query) => $query->where('aula_virtual_id', $aula->id))
+                ->lockForUpdate()->findOrFail($actividad->id);
+
+            ksort($filas, SORT_NUMERIC);
+            $matriculas = Matricula::withTrashed()->where('grupo_id', $aula->grupo_id)
+                ->whereIn('id', array_keys($filas))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            abort_unless($matriculas->count() === count($filas), 404);
+            $notas = $actividad->calificaciones()->whereIn('matricula_id', array_keys($filas))
+                ->withMax('historial as ultima_revision', 'id')->orderBy('matricula_id')
+                ->lockForUpdate()->get()->keyBy('matricula_id');
+
+            $errores = [];
+            foreach ($filas as $id => $fila) {
+                $nota = $notas->get($id);
+                $matricula = $matriculas->get($id);
+                abort_unless($matricula, 404);
+                if ($matricula->trashed() && ! $nota) {
+                    abort(404);
+                }
+                if (! $nota && ! in_array($matricula->estado, ['activa', 'finalizada'], true)) {
+                    $errores["filas.{$id}.estado"] = 'La matrícula ya no admite nuevas calificaciones.';
+                    continue;
+                }
+                if (! hash_equals(self::versionFila($actividad, $id, $nota), $fila['version'])) {
+                    $errores["filas.{$id}.version"] = 'Esta calificación cambió. Recarga la página y compara los datos antes de corregirla.';
+                    continue;
+                }
+                $puntos = $fila['puntos_obtenidos'] ?? null;
+                if ($fila['estado'] === 'no_entregada' && $puntos !== null && (float) $puntos !== 0.0) {
+                    $errores["filas.{$id}.puntos_obtenidos"] = 'Una actividad no entregada admite cero puntos o el campo vacío.';
+                    continue;
+                }
+                if (in_array($fila['estado'], ['pendiente', 'exonerada'], true) && $puntos !== null) {
+                    $errores["filas.{$id}.puntos_obtenidos"] = 'Deja los puntos en blanco para este estado.';
+                    continue;
+                }
+                try {
+                    $this->guardarCalificacion($aula, $actividad, $matricula, $usuario, $fila);
+                } catch (ValidationException $error) {
+                    foreach ($error->errors() as $campo => $mensajes) {
+                        $errores["filas.{$id}.{$campo}"] = $mensajes;
+                    }
+                }
+            }
+            if ($errores) {
+                throw ValidationException::withMessages($errores);
+            }
+
+            return $actividad->calificaciones()->whereIn('matricula_id', array_keys($filas))
+                ->withMax('historial as ultima_revision', 'id')->get()
+                ->mapWithKeys(fn ($nota) => [$nota->matricula_id => [
+                    'version' => self::versionFila($actividad, $nota->matricula_id, $nota),
+                    'id' => $nota->id,
+                ]])->all();
+        }, 3);
+    }
+
     public function guardarCalificacion(
         AulaVirtual $aula,
         AulaActividad $actividad,

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -34,6 +35,14 @@ class AulaTareaEntregaVersion extends Model
         'calificada_at' => 'datetime',
         'devuelta_at' => 'datetime',
     ];
+
+    public function scopePendientesDeRevision(Builder $query, iterable $aulas): Builder
+    {
+        return $query->where('estado', 'enviada')
+            ->whereNull('calificada_at')
+            ->whereNull('devuelta_at')
+            ->whereHas('entrega.tarea.actividad.contenido.seccion', fn ($seccion) => $seccion->whereIn('aula_virtual_id', $aulas));
+    }
 
     public function entrega(): BelongsTo
     {

@@ -44,7 +44,7 @@
         </div>
 
         @if ($origen)
-            <form method="POST" action="{{ route('campus.aulas.contenidos.importar.store', $aula) }}">
+            <form id="seleccionImportacion" data-resumen="{{ route('campus.aulas.contenidos.importar.resumen', $aula) }}" method="POST" action="{{ route('campus.aulas.contenidos.importar.store', $aula) }}">
                 @csrf
                 <input type="hidden" name="origen" value="{{ $origen->id }}">
                 <input type="hidden" name="token" value="{{ $token }}">
@@ -99,13 +99,23 @@
                     <button type="button" class="campus-sections__submit" data-bs-toggle="modal" data-bs-target="#confirmarImportacion">Confirmar importación</button>
                 </div>
                 <div class="modal fade" id="confirmarImportacion" tabindex="-1" aria-labelledby="confirmarImportacionTitulo" aria-hidden="true">
-                    <div class="modal-dialog modal-dialog-centered"><div class="modal-content campus-section-modal">
+                    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content campus-section-modal">
                         <div class="modal-header"><h2 class="modal-title fs-5" id="confirmarImportacionTitulo">Importar selección</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
-                        <div class="modal-body">Se crearán copias independientes en esta aula. Podrás editarlas y publicar cuando estén listas.</div>
-                        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Revisar selección</button><button type="submit" class="btn btn-primary">Importar</button></div>
+                        <div class="modal-body text-break">
+                            <input type="hidden" name="firma">
+                            <div role="status" aria-live="polite" data-resumen-importacion></div>
+                            <p class="small text-muted mt-2 mb-0">Las copias quedarán en borrador. Revisa las fechas antes de publicar.</p>
+                        </div>
+                        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Revisar selección</button><button type="submit" disabled class="btn btn-primary">Importar</button></div>
                     </div></div>
                 </div>
             </form>
         @endif
     </section>
 @endsection
+
+@if($origen)
+    @push('scripts')
+        @include('campus.aulas.partials.resumen-importacion')
+    @endpush
+@endif

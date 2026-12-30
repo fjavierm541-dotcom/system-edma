@@ -127,7 +127,7 @@
                 </article>
 
 
-                {{-- Diplomado --}}
+                {{-- Diploma --}}
                 <article
                     class="edma-trust-card edma-reveal"
                     data-reveal="right"
@@ -149,12 +149,12 @@
                     <div class="edma-trust-card__content">
 
                         <h3>
-                            Diplomado por nivel
+                            Diploma por nivel
                         </h3>
 
                         <p>
                             Al completar satisfactoriamente cada nivel,
-                            recibes el reconocimiento correspondiente a
+                            recibes el diploma correspondiente a
                             tu avance académico.
                         </p>
 

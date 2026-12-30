@@ -30,6 +30,13 @@ return [
 
     'disks' => [
 
+        'talento' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/talento'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app'),

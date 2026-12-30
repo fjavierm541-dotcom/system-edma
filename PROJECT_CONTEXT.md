@@ -14,6 +14,20 @@
 - EDMA Portal: portal académico y administrativo para estudiantes
 - EDMA Campus: aula virtual
 
+## Inventario general
+
+El 28 de diciembre de 2026 se verificó en `system_edma` la incorporación de la [Bolsa de Talento](docs/BOLSA-DE-TALENTO.md) a la estructura de la web institucional.
+
+| Indicador | Antes | Después |
+|---|---:|---:|
+| Tablas, incluida `migrations` | 82 | 83 |
+| Migraciones registradas | 87 | 88 |
+| Columnas | 859 | 882 |
+| Claves foráneas | 155 | 157 |
+| Migraciones pendientes | 1 | 0 |
+
+La nueva tabla `postulaciones_laborales` pertenece a la web institucional. El Campus conserva sus 42 tablas y su diccionario específico.
+
 ## Tecnologías
 
 - Laravel 10

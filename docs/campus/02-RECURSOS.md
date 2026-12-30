@@ -136,3 +136,9 @@ Modelo: `AulaAnuncioArchivo`; migración: `create_aula_anuncio_archivos_table`.
 
 **Reglas:** Adjuntos privados; mismo contexto y permisos del anuncio.
 
+
+### 16.13.C · 29 de diciembre de 2026
+
+La ruta POST campus.aulas.contenidos.importar.resumen valida el token, la gestión en destino y la consulta docente en origen. Devuelve conteos únicos por tipo, inclusiones automáticas, secciones y bloques necesarios. La firma vincula el token de la operación al plan efectivo. Al confirmar se recalcula el plan dentro de la transacción y se verifica antes de copiar. La vista previa excluye rutas privadas, evidencias e historial académico.
+
+Los paneles enlazan a Contenidos mediante #anuncio-{id}. El navegador solo enfoca y resalta tarjetas ya autorizadas y renderizadas. Un anuncio programado queda fuera del listado estudiantil hasta la fecha de publicación.

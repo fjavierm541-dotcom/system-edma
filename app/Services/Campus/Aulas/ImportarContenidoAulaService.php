@@ -36,6 +36,72 @@ class ImportarContenidoAulaService
         abort_unless($origen->id !== $destino->id && $this->autorizacion->puedeVerComoDocente($actor, $origen), 403);
     }
 
+    private function plan(AulaVirtual $destino, AulaVirtual $origen, array $seleccion): array
+    {
+        $secciones = $origen->secciones()->with([
+            'contenidos' => fn ($query) => $query->orderBy('orden')->orderBy('id'),
+            'contenidos.actividad.bloqueCalificacion',
+        ])->orderBy('orden')->orderBy('id')->get();
+        $contenidos = $secciones->flatMap->contenidos;
+        $bloques = $origen->bloquesCalificacion()->orderBy('orden')->orderBy('id')->get();
+        $idsSecciones = collect($seleccion['secciones'] ?? [])->map(fn ($id) => (int) $id);
+        $idsContenidos = collect($seleccion['contenidos'] ?? [])->map(fn ($id) => (int) $id);
+        $idsBloques = collect($seleccion['bloques'] ?? [])->map(fn ($id) => (int) $id);
+        abort_if($idsSecciones->diff($secciones->pluck('id'))->isNotEmpty() || $idsContenidos->diff($contenidos->pluck('id'))->isNotEmpty() || $idsBloques->diff($bloques->pluck('id'))->isNotEmpty(), 403);
+        if (! empty($seleccion['todo'])) {
+            $idsSecciones = $secciones->pluck('id');
+            $idsBloques = $bloques->pluck('id');
+        }
+
+        $elegidos = $contenidos->filter(fn ($contenido) => $idsContenidos->contains($contenido->id)
+            || $idsSecciones->contains($contenido->aula_seccion_id)
+            || in_array($contenido->tipo, $seleccion['tipos'] ?? [], true));
+        $incluidos = $elegidos->reject(fn ($item) => $idsContenidos->contains($item->id));
+        $seccionesDirectas = $idsSecciones;
+        $bloquesDirectos = $idsBloques;
+        $idsSecciones = $idsSecciones->merge($elegidos->pluck('aula_seccion_id'))->unique();
+        $idsBloques = $idsBloques->merge($elegidos->pluck('actividad.aula_bloque_calificacion_id')->filter())->unique();
+        abort_if($idsBloques->diff($bloques->pluck('id'))->isNotEmpty(), 403);
+        if ($idsSecciones->isEmpty() && $idsBloques->isEmpty()) {
+            throw ValidationException::withMessages(['contenidos' => 'Selecciona al menos una sección, contenido o bloque.']);
+        }
+
+        $secciones = $secciones->whereIn('id', $idsSecciones);
+        $bloques = $bloques->whereIn('id', $idsBloques);
+        $resumen = [
+            'origen' => $origen->grupoHistorico->nombre.' · Aula '.$origen->id,
+            'destino' => $destino->grupoHistorico->nombre.' · Aula '.$destino->id,
+            'reutiliza_general' => $secciones->contains(fn ($seccion) => $this->esGeneral($seccion->titulo))
+                && $destino->secciones()->where('titulo', 'Información general')->exists(),
+            'por_tipo' => $elegidos->countBy('tipo')->all(),
+            'total' => $elegidos->count(),
+            'incluidos' => $incluidos->count(),
+            'titulos_incluidos' => $incluidos->map(fn ($item) =>
+                (self::TIPOS[$item->tipo] ?? 'Otros').' · '.$item->titulo
+            )->values()->all(),
+            'secciones' => $secciones->count(),
+            'bloques' => $bloques->count(),
+            'secciones_adicionales' => $secciones->whereNotIn('id', $seccionesDirectas)->pluck('titulo')->all(),
+            'bloques_adicionales' => $bloques->whereNotIn('id', $bloquesDirectos)->pluck('titulo')->all(),
+        ];
+        $firma = hash_hmac('sha256', serialize([
+            $seleccion['token'], $resumen,
+            $secciones->pluck('titulo', 'id')->all(), $bloques->pluck('titulo', 'id')->all(),
+            $elegidos->map(fn ($item) => [$item->id, $item->tipo, $item->titulo,
+                $item->aula_seccion_id, $item->actividad?->aula_bloque_calificacion_id])->all(),
+        ]), config('app.key'));
+
+        return compact('secciones', 'bloques', 'elegidos', 'resumen', 'firma');
+    }
+
+    public function resumen(User $actor, AulaVirtual $destino, AulaVirtual $origen, array $seleccion): array
+    {
+        $this->autorizar($actor, $destino, $origen);
+        $plan = $this->plan($destino, $origen, $seleccion);
+
+        return $plan['resumen'] + ['firma' => $plan['firma']];
+    }
+
     public function ejecutar(User $actor, AulaVirtual $destino, AulaVirtual $origen, array $seleccion, string $clave): ?array
     {
         $this->autorizar($actor, $destino, $origen);
@@ -53,31 +119,17 @@ class ImportarContenidoAulaService
                 }
                 $reservada = true;
 
-                $secciones = $origen->secciones()->with(['contenidos' => fn ($query) => $query->orderBy('orden')->orderBy('id'), 'contenidos.actividad.bloqueCalificacion'])->orderBy('orden')->orderBy('id')->get();
-                $contenidos = $secciones->flatMap->contenidos;
-                $bloques = $origen->bloquesCalificacion()->orderBy('orden')->orderBy('id')->get();
-                $idsSecciones = collect($seleccion['secciones'] ?? [])->map(fn ($id) => (int) $id);
-                $idsContenidos = collect($seleccion['contenidos'] ?? [])->map(fn ($id) => (int) $id);
-                $idsBloques = collect($seleccion['bloques'] ?? [])->map(fn ($id) => (int) $id);
-                abort_if($idsSecciones->diff($secciones->pluck('id'))->isNotEmpty() || $idsContenidos->diff($contenidos->pluck('id'))->isNotEmpty() || $idsBloques->diff($bloques->pluck('id'))->isNotEmpty(), 403);
-                if (! empty($seleccion['todo'])) {
-                    $idsSecciones = $secciones->pluck('id');
-                    $idsBloques = $bloques->pluck('id');
+                $plan = $this->plan($destino, $origen, $seleccion);
+                if (! hash_equals($plan['firma'], $seleccion['firma'] ?? '')) {
+                    throw ValidationException::withMessages(['contenidos' => 'La selección cambió. Revisa otra vez el resumen antes de importar.']);
                 }
-
-                $elegidos = $contenidos->filter(fn ($contenido) => $idsContenidos->contains($contenido->id)
-                    || $idsSecciones->contains($contenido->aula_seccion_id)
-                    || in_array($contenido->tipo, $seleccion['tipos'] ?? [], true));
-                $idsSecciones = $idsSecciones->merge($elegidos->pluck('aula_seccion_id'))->unique();
-                $idsBloques = $idsBloques->merge($elegidos->pluck('actividad.aula_bloque_calificacion_id')->filter())->unique();
-                abort_if($idsBloques->diff($bloques->pluck('id'))->isNotEmpty(), 403);
-                if ($idsSecciones->isEmpty() && $idsBloques->isEmpty()) {
-                    throw ValidationException::withMessages(['contenidos' => 'Selecciona al menos una sección, contenido o bloque.']);
-                }
+                $secciones = $plan['secciones'];
+                $bloques = $plan['bloques'];
+                $elegidos = $plan['elegidos'];
 
                 $dias = $origen->grupoHistorico->fecha_inicio->diffInDays($destino->grupoHistorico->fecha_inicio, false);
                 $mapaBloques = [];
-                foreach ($bloques->whereIn('id', $idsBloques) as $bloque) {
+                foreach ($bloques as $bloque) {
                     $nuevo = $destino->bloquesCalificacion()->create([
                         'titulo' => $this->tituloDisponible($destino->bloquesCalificacion(), $bloque->titulo),
                         'descripcion' => $bloque->descripcion,
@@ -87,8 +139,8 @@ class ImportarContenidoAulaService
                 }
 
                 $cantidadSecciones = 0;
-                foreach ($secciones->whereIn('id', $idsSecciones) as $seccion) {
-                    $general = Str::lower(trim($seccion->titulo)) === 'información general';
+                foreach ($secciones as $seccion) {
+                    $general = $this->esGeneral($seccion->titulo);
                     $nueva = $general ? $destino->secciones()->where('titulo', 'Información general')->first() : null;
                     if (! $nueva) {
                         $nueva = $destino->secciones()->create([
@@ -119,6 +171,11 @@ class ImportarContenidoAulaService
             }
             throw $exception;
         }
+    }
+
+    private function esGeneral(string $titulo): bool
+    {
+        return Str::lower(trim($titulo)) === 'información general';
     }
 
     private function tituloDisponible(HasMany $relacion, string $titulo): string

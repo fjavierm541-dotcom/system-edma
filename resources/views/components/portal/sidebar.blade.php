@@ -240,6 +240,17 @@
             </div>
 
 
+            @can('gestionar-talento')
+                <div class="portal-menu-section">
+                    <span class="portal-menu-label">Recursos Humanos</span>
+                    <a href="{{ route('portal.talento.index') }}"
+                       class="portal-menu-link {{ request()->routeIs('portal.talento.*') ? 'active' : '' }}">
+                        <i class="bi bi-person-lines-fill"></i>
+                        <span>Bolsa de talento</span>
+                    </a>
+                </div>
+            @endcan
+
             {{-- Gestión académica --}}
 
             <div class="portal-menu-section">
