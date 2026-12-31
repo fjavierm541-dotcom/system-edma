@@ -28,6 +28,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'version_sesion',
     ];
 
     protected $casts = [
@@ -36,6 +37,7 @@ class User extends Authenticatable
         'debe_cambiar_password' => 'boolean',
         'activo' => 'boolean',
         'password' => 'hashed',
+        'version_sesion' => 'integer',
     ];
 
     /*

@@ -18,8 +18,11 @@ class Rol extends Model
         'activo',
     ];
 
+    protected $hidden = ['version_autorizacion'];
+
     protected $casts = [
         'activo' => 'boolean',
+        'version_autorizacion' => 'integer',
     ];
 
     /*

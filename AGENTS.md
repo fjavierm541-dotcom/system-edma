@@ -17,6 +17,11 @@
 - Guardado/entrega de intentos debe validar servidor, tiempo, pertenencia, estado y concurrencia en transacción. Solo temporizador general de evaluación.
 - Nunca sincronizar automáticamente Campus con calificaciones_finales, nunca calcular puntos de asistencia automáticamente.
 
+## Seguridad de sesiones de Portal y Campus · 30 de diciembre de 2026
+
+- La ampliación P01.3-B es estructural. Para cambios funcionales de sesión consultar docs/PORTAL-P01.3-B.md y docs/PORTAL-P01.3-B-DISENO-BD.md. Coordinar ambos guards y verificar de forma independiente concurrencia, rotación y reautenticación antes de activar la revocación.
+- Preservar la independencia de identidades y los vencimientos al rotar el identificador físico compartido. Mantener un vínculo por guard autenticado. No registrar secretos, huellas ni identificadores en claro. No reconstruir vínculos revocados desde solicitudes ordinarias ni habilitar Remember Me sin una política compatible.
+
 ## Flujo
 - Un bloque por tarea, si no se pide otra cosa. Presentar plan/archivos esperados, implementación, revisión de diff y resultado (incluyendo pruebas no ejecutadas). No desarrollar interfaces/controladores fuera de alcance en fase de esquema.
 - Asegurar rollback reversible del esquema en una base de pruebas; down de nueva tabla es destructivo para sus propios datos y no se ejecuta en base real sin aprobación. Las migraciones de schema no deberán contener eliminación o reescritura de datos antiguos.

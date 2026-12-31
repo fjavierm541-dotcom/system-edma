@@ -152,10 +152,18 @@ Se comprobó el inventario de middleware de las rutas y una selección de petici
 
 ### P01.3-B · Sesiones, revocación y cambios de permisos
 
+#### 30 de diciembre de 2026 · Esquema aplicado, funcionalidad pendiente
+
+- [x] Estructura aprobada y validada en testing con tres pruebas y 104 aserciones. Aplicada en system_edma con respaldo previo y lote 11. Inventario final de 84 tablas, 91 migraciones, 887 columnas y 157 FK, sin pendientes. Se conservaron las 475 filas previas, incluidas las nueve asignaciones. [Diccionario y reversión](PORTAL-P01.3-B-DISENO-BD.md).
+- [ ] Implementar la revocación funcional en una transición coordinada de Portal y Campus. Un vínculo por guard autenticado. [Reglas y plan](PORTAL-P01.3-B.md).
+- [ ] Validar por separado concurrencia, rotación, reautenticación y regresión de ambos sistemas antes de cerrar B.
+
+#### Antecedentes del 29 de diciembre de 2026
+
 Diagnóstico y diseño completados. Implementación pendiente de autorización. Se conservaron las decisiones de independencia de guards, revocación institucional, reautenticación y mantenimiento de permisos restantes. Sin pruebas con escritura ni cambios funcionales.
 
 - [Diagnóstico, alternativas, componentes compartidos, rendimiento y plan de pruebas](PORTAL-P01.3-B.md). Propuesta de limitar cada guard a las asignaciones vigentes que ya poseía al identificarse. Tratar marcas ausentes como autenticación no demostrada. Proteger la rotación frente a respuestas tardías y conservar el otro guard legítimo.
-- [Propuesta para la conversación de Diseño de Base de Datos](PORTAL-P01.3-B-DISENO-BD.md). Evaluar versiones persistentes por cuenta y rol, reutilizar role_user.id y verificar la necesidad del vínculo persistente de navegador. Sin aprobación estructural ni migraciones.
+- [Evaluación estructural original](PORTAL-P01.3-B-DISENO-BD.md). Se estudiaron las versiones por cuenta y rol, role_user.id y la necesidad del vínculo persistente. La decisión del 30 de diciembre resuelve esta evaluación.
 - Sanctum permanece intacto. No se identificó dependencia interna de GET /api/user, emisión explícita ni tokens en desarrollo. Confirmar consumidores externos antes de decidir su retirada o protección.
 - P01.3-D debe revisar el tratamiento formal de usted en mensajes de acceso y conservar la respuesta genérica de autenticación. Se propone «Su cuenta ya no tiene acceso al Portal EDMA. Comuníquese con Administración».
 - Continúan pendientes la aprobación del diseño, la evaluación independiente de base de datos, la autorización de los componentes compartidos y las pruebas aisladas y de infraestructura. No se inició P01.3-C ni fases posteriores.
