@@ -3,7 +3,7 @@
     $persona = $usuario?->persona;
     $nombre = $persona?->nombre_completo ?: ($usuario?->username ?? 'Usuario');
     $iniciales = $persona?->iniciales ?: 'ED';
-    $esDocente = $usuario?->tieneRolActivo('Docente') ?? false;
+    $esDocente = \App\Services\Seguridad\PermisosSesion::permite($usuario, 'Docente', 'campus') ?? false;
     $rol = $esDocente ? 'Docente' : 'Estudiante';
 @endphp
 

@@ -18,19 +18,12 @@
 
             <span class="campus-password-card__eyebrow">Seguridad de la cuenta</span>
             <h1 id="password-title">Establezca una nueva contraseña</h1>
-            <p>Está utilizando una contraseña temporal. Debe reemplazarla antes de continuar en el Campus.</p>
+            <p>{{ $temporal ? 'Está utilizando una contraseña temporal. Establezca su contraseña personal antes de continuar.' : 'Ingrese su contraseña actual para confirmar el cambio.' }}</p>
 
             <form method="POST" action="{{ route('campus.password.update') }}">
                 @csrf
                 @method('PUT')
-
-                <label for="password" class="form-label fw-semibold">Nueva contraseña</label>
-                <input type="password" name="password" id="password" class="form-control @error('password') is-invalid @enderror" autocomplete="new-password" required autofocus>
-                @error('password')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                <div class="form-text mb-4">Mínimo 8 caracteres, con mayúscula, minúscula, número y carácter especial.</div>
-
-                <label for="password_confirmation" class="form-label fw-semibold">Confirmar nueva contraseña</label>
-                <input type="password" name="password_confirmation" id="password_confirmation" class="form-control mb-4" autocomplete="new-password" required>
+                @include('auth.campos-password')
 
                 <button type="submit" class="campus-password-card__submit">Guardar y continuar</button>
             </form>

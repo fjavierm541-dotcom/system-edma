@@ -154,7 +154,7 @@
                             </small>
 
                             <strong class="fs-5">
-                                {{ $credenciales['password'] }}
+                                {{ decrypt($credenciales['password']) }}
                             </strong>
 
                         </div>

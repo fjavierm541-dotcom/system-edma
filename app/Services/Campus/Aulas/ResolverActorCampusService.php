@@ -10,7 +10,7 @@ class ResolverActorCampusService
 {
     public function docente(User $user): ?Docente
     {
-        if (! $user->tieneRolActivo('Docente') || ! $user->persona_id) {
+        if (! \App\Services\Seguridad\PermisosSesion::permite($user, 'Docente', 'campus') || ! $user->persona_id) {
             return null;
         }
 
@@ -26,7 +26,7 @@ class ResolverActorCampusService
 
     public function estudiante(User $user): ?Estudiante
     {
-        if (! $user->tieneRolActivo('Estudiante') || ! $user->persona_id) {
+        if (! \App\Services\Seguridad\PermisosSesion::permite($user, 'Estudiante', 'campus') || ! $user->persona_id) {
             return null;
         }
 

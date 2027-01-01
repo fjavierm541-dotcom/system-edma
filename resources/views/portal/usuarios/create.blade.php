@@ -190,7 +190,7 @@
                                         type="text"
                                         class="form-control fw-semibold"
                                         id="passwordUsuarioCreado"
-                                        value="{{ $usuarioCreado['password_temporal'] }}"
+                                        value="{{ decrypt($usuarioCreado['password_temporal']) }}"
                                         readonly
                                     >
 

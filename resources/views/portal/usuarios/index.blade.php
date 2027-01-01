@@ -113,7 +113,7 @@
                                     type="text"
                                     id="passwordTemporalGenerada"
                                     class="form-control fw-semibold"
-                                    value="{{ session('password_temporal') }}"
+                                    value="{{ decrypt(session('password_temporal')) }}"
                                     readonly
                                 >
 
@@ -709,27 +709,36 @@
 
                                         <ul class="dropdown-menu dropdown-menu-end shadow-sm">
 
-                                            {{-- Restablecer contraseña --}}
-                                            <li>
+                                            @if (auth()->user()->is($usuario))
+                                                <li>
+                                                    <a class="dropdown-item" href="{{ route('password.change.edit') }}">
+                                                        <i class="bi bi-key me-2"></i>
+                                                        Cambiar mi contraseña
+                                                    </a>
+                                                </li>
+                                            @else
+                                                {{-- Restablecer contraseña --}}
+                                                <li>
 
-                                                <button
-                                                    type="button"
-                                                    class="dropdown-item"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#modalRestablecerPassword"
-                                                    data-usuario-id="{{ $usuario->id }}"
-                                                    data-usuario-codigo="{{ $usuario->username }}"
-                                                    data-usuario-nombre="{{ $usuario->persona?->nombre_completo ?? 'Cuenta del sistema' }}"
-                                                >
-                                                    <i class="bi bi-key me-2"></i>
-                                                    Restablecer contraseña
-                                                </button>
+                                                    <button
+                                                        type="button"
+                                                        class="dropdown-item"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#modalRestablecerPassword"
+                                                        data-usuario-id="{{ $usuario->id }}"
+                                                        data-usuario-codigo="{{ $usuario->username }}"
+                                                        data-usuario-nombre="{{ $usuario->persona?->nombre_completo ?? 'Cuenta del sistema' }}"
+                                                    >
+                                                        <i class="bi bi-key me-2"></i>
+                                                        Restablecer contraseña
+                                                    </button>
 
-                                            </li>
+                                                </li>
 
-                                            <li>
-                                                <hr class="dropdown-divider">
-                                            </li>
+                                                <li>
+                                                    <hr class="dropdown-divider">
+                                                </li>
+                                            @endif
 
 
                                             {{-- Activar / desactivar --}}
@@ -1203,7 +1212,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
                     form.action =
-                        `{{ url('/portal/usuarios') }}/${usuarioId}/estado`;
+                        `{{ url('/portal/usuarios') }}/${usuarioId}/estado?activo=${activo ? 0 : 1}`;
 
                 }
             );

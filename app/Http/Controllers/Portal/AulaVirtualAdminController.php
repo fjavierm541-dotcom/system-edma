@@ -143,6 +143,6 @@ class AulaVirtualAdminController extends Controller
     private function autorizar(Request $request): void
     {
         $usuario = $request->user('web');
-        abort_unless($usuario?->activo && $usuario->tieneRolActivo('Administrador'), 403);
+        abort_unless($usuario?->activo && \App\Services\Seguridad\PermisosSesion::permite($usuario, 'Administrador'), 403);
     }
 }

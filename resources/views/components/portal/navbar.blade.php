@@ -1,64 +1,11 @@
+@props(['navegacion'])
 @php
-    $usuarioActual = auth()->user();
-
-    $personaActual = $usuarioActual?->persona;
-
-    $nombreUsuario =
-        $personaActual?->nombre_completo
-        ?? $usuarioActual?->username
-        ?? 'Usuario';
-
-    $inicialesUsuario =
-        $personaActual?->iniciales
-        ?? 'ED';
-
-    $rolUsuario =
-        $usuarioActual?->roles
-            ?->pluck('nombre')
-            ->filter()
-            ->implode(', ');
-
-    $rolUsuario = $rolUsuario ?: 'Sin rol';
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Resolver ruta de perfil
-    |--------------------------------------------------------------------------
-    */
-
-    $rutaPerfil = null;
-
-    if ($personaActual?->estudiante) {
-
-        $rutaPerfil = route(
-            'portal.estudiantes.show',
-            $personaActual->estudiante
-        );
-
-    } elseif (
-        $personaActual?->empleado?->docente
-    ) {
-
-        $rutaPerfil = route(
-            'portal.docentes.show',
-            $personaActual->empleado->docente
-        );
-
-    } elseif ($personaActual?->empleado) {
-
-        $rutaPerfil = route(
-            'portal.empleados.show',
-            $personaActual->empleado
-        );
-
-    } elseif ($personaActual) {
-
-        $rutaPerfil = route(
-            'portal.personas.show',
-            $personaActual
-        );
-    }
+    $usuarioActual = auth('web')->user();
+    $personaActual = $usuarioActual->persona;
+    $nombreUsuario = $personaActual?->nombre_completo ?? $usuarioActual->username;
+    $inicialesUsuario = $personaActual?->iniciales ?? 'ED';
+    $rolUsuario = implode(', ', $navegacion['roles']);
+    $rutaPerfil = $navegacion['perfil'];
 @endphp
 
 
@@ -81,7 +28,7 @@
         <div class="portal-navbar-title">
 
             <span class="portal-navbar-context">
-                Portal administrativo
+                {{ $navegacion['area'] === 'Administrador' ? 'Portal administrativo' : 'Portal · '.$navegacion['area'] }}
             </span>
 
             <strong>

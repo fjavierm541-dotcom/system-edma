@@ -6,11 +6,7 @@
     @php
         $usuario = auth('campus')->user();
         $persona = $usuario->persona;
-        $rolesCampus = $usuario->roles
-            ->where('activo', true)
-            ->pluck('nombre')
-            ->intersect(['Docente', 'Estudiante'])
-            ->implode(', ');
+        $rolesCampus = implode(', ', \App\Services\Seguridad\PermisosSesion::nombres($usuario, 'campus'));
     @endphp
 
     <section class="campus-profile" aria-labelledby="campus-profile-title">

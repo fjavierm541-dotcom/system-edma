@@ -16,7 +16,7 @@ class ComprobanteMatriculaController extends Controller
 
         abort_unless(
             $user
-            && $user->tieneRol('Estudiante'),
+            && \App\Services\Seguridad\PermisosSesion::permite($user, 'Estudiante'),
             403
         );
 
@@ -30,7 +30,7 @@ class ComprobanteMatriculaController extends Controller
         abort_unless(
             $estudiante,
             403,
-            'No se encontró un expediente de estudiante asociado a tu cuenta.'
+            'No se encontró un expediente de estudiante asociado a su cuenta.'
         );
 
         $matricula = Matricula::query()

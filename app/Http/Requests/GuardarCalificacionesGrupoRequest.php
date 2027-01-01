@@ -9,7 +9,7 @@ class GuardarCalificacionesGrupoRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user()
-            && $this->user()->tieneRol('Docente');
+            && \App\Services\Seguridad\PermisosSesion::permite($this->user(), 'Docente');
     }
 
     public function rules(): array

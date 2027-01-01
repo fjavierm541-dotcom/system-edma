@@ -241,34 +241,20 @@ public function aprobar(
                             'usuario'
                         ]->username,
 
-                    'password' =>
-                        $resultado[
-                            'password_temporal'
-                        ],
+                    'password' => encrypt($resultado['password_temporal']),
                 ]
             );
-    } catch (RuntimeException $exception) {
-        return redirect()
-            ->route(
-                'portal.solicitudes-inscripcion.show',
-                $solicitud
-            )
-            ->with(
-                'error',
-                $exception->getMessage()
-            );
     } catch (Throwable $exception) {
-        report($exception);
+        // QueryException también hereda de RuntimeException y puede contener los valores SQL.
+        $mensaje = 'No fue posible aprobar la solicitud. Intente nuevamente.';
+        if ($exception::class === RuntimeException::class) {
+            $mensaje = $exception->getMessage();
+        } else {
+            logger()->error('Falló la aprobación de la solicitud.', ['tipo' => $exception::class]);
+        }
 
-        return redirect()
-            ->route(
-                'portal.solicitudes-inscripcion.show',
-                $solicitud
-            )
-            ->with(
-                'error',
-                'No fue posible aprobar la solicitud. Intente nuevamente.'
-            );
+        return redirect()->route('portal.solicitudes-inscripcion.show', $solicitud)
+            ->with('error', $mensaje);
     }
 }
 
@@ -347,7 +333,7 @@ public function rechazar(
             ComprobantePago $comprobante
         ): StreamedResponse {
             $usuario = auth('web')->user();
-            abort_unless($usuario?->activo && $usuario->tieneRolActivo('Administrador'), 403);
+            abort_unless($usuario?->activo && \App\Services\Seguridad\PermisosSesion::permite($usuario, 'Administrador'), 403);
             $pertenece = $solicitud
                 ->pagos()
                 ->whereHas(

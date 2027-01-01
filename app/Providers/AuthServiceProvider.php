@@ -24,6 +24,6 @@ class AuthServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Gate::define('gestionar-talento', fn (User $user) => $user->activo && $user->tieneRolActivo('Administrador'));
+        Gate::define('gestionar-talento', fn (User $user) => $user->activo && \App\Services\Seguridad\PermisosSesion::permite($user, 'Administrador'));
     }
 }

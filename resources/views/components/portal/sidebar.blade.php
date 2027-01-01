@@ -1,52 +1,9 @@
+@props(['navegacion'])
 @php
-
-    $user = auth()->user();
-
-    $esAdministrador =
-        $user?->tieneRol('Administrador');
-
-    $esEstudiante =
-        $user?->tieneRol('Estudiante');
-
-    $esDocente =
-        $user?->tieneRol('Docente');
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Ruta principal según rol
-    |--------------------------------------------------------------------------
-    */
-
-    if ($esAdministrador) {
-
-        $rutaInicio =
-            route(
-                'portal.admin.inicio'
-            );
-
-    } elseif ($esEstudiante) {
-
-        $rutaInicio =
-            route(
-                'portal.estudiante.inicio'
-            );
-
-    } elseif ($esDocente) {
-
-        $rutaInicio =
-            route(
-                'portal.docente.inicio'
-            );
-
-    } else {
-
-        $rutaInicio =
-            route(
-                'portal.inicio'
-            );
-    }
-
+    $esAdministrador = in_array('Administrador', $navegacion['roles'], true);
+    $esEstudiante = isset($navegacion['perfiles']['Estudiante']);
+    $esDocente = isset($navegacion['perfiles']['Docente']);
+    $rutaInicio = route($navegacion['inicio']);
 @endphp
 
 
@@ -99,7 +56,7 @@
             <div class="portal-menu-section">
 
                 <span class="portal-menu-label">
-                    Principal
+                    Administración
                 </span>
 
                 <a
@@ -522,7 +479,7 @@
             <div class="portal-menu-section">
 
                 <span class="portal-menu-label">
-                    Principal
+                    Estudiante
                 </span>
 
                 <a
@@ -707,74 +664,6 @@
             </div>
 
 
-            {{-- Cuenta --}}
-
-            <div class="portal-menu-section">
-
-                <span class="portal-menu-label">
-                    Cuenta
-                </span>
-
-
-                @if (
-                    Route::has(
-                        'portal.mi-perfil.index'
-                    )
-                )
-
-                    <a
-                        href="{{
-                            route(
-                                'portal.mi-perfil.index'
-                            )
-                        }}"
-                        class="
-                            portal-menu-link
-                            {{
-                                request()->routeIs(
-                                    'portal.mi-perfil.*'
-                                )
-                                    ? 'active'
-                                    : ''
-                            }}
-                        "
-                    >
-                        <i class="bi bi-person-circle"></i>
-
-                        <span>
-                            Mi perfil
-                        </span>
-                    </a>
-
-                @endif
-
-
-                <a
-                    href="{{
-                        route(
-                            'password.change.edit'
-                        )
-                    }}"
-                    class="
-                        portal-menu-link
-                        {{
-                            request()->routeIs(
-                                'password.change.*'
-                            )
-                                ? 'active'
-                                : ''
-                        }}
-                    "
-                >
-                    <i class="bi bi-shield-lock"></i>
-
-                    <span>
-                        Cambiar contraseña
-                    </span>
-                </a>
-
-            </div>
-
         @endif
 
 
@@ -789,7 +678,7 @@
             <div class="portal-menu-section">
 
                 <span class="portal-menu-label">
-                    Principal
+                    Docente
                 </span>
 
 
@@ -860,67 +749,21 @@
             </div>
 
 
-            {{-- Mi cuenta --}}
-
-            <div class="portal-menu-section">
-
-                <span class="portal-menu-label">
-                    Mi cuenta
-                </span>
-
-
-                <a
-                    href="{{
-                        route(
-                            'portal.docente.mi-perfil.index'
-                        )
-                    }}"
-                    class="
-                        portal-menu-link
-                        {{
-                            request()->routeIs(
-                                'portal.docente.mi-perfil.*'
-                            )
-                                ? 'active'
-                                : ''
-                        }}
-                    "
-                >
-                    <i class="bi bi-person-circle"></i>
-
-                    <span>
-                        Mi perfil
-                    </span>
-                </a>
-
-
-                <a
-                    href="{{
-                        route(
-                            'password.change.edit'
-                        )
-                    }}"
-                    class="
-                        portal-menu-link
-                        {{
-                            request()->routeIs(
-                                'password.change.*'
-                            )
-                                ? 'active'
-                                : ''
-                        }}
-                    "
-                >
-                    <i class="bi bi-shield-lock"></i>
-
-                    <span>
-                        Cambiar contraseña
-                    </span>
-                </a>
-
-            </div>
-
         @endif
+
+        <div class="portal-menu-section">
+            <span class="portal-menu-label">Mi cuenta</span>
+            @foreach ($navegacion['perfiles'] as $rol => $url)
+                <a href="{{ $url }}" @class(['portal-menu-link', 'active' => url()->current() === $url])>
+                    <i class="bi bi-person-circle"></i>
+                    <span>Mi perfil{{ count($navegacion['perfiles']) > 1 ? ' · '.$rol : '' }}</span>
+                </a>
+            @endforeach
+            <a href="{{ route('password.change.edit') }}" class="portal-menu-link">
+                <i class="bi bi-shield-lock"></i>
+                <span>Cambiar contraseña</span>
+            </a>
+        </div>
 
     </nav>
 

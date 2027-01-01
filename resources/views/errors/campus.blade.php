@@ -12,7 +12,7 @@
         <h1>{{ $status === 403 ? 'Acceso no autorizado' : 'Página no encontrada' }}</h1>
         <p>
             {{ $status === 403
-                ? 'Tu cuenta no tiene autorización para acceder a este recurso del Campus.'
+                ? 'Su cuenta no tiene autorización para acceder a este recurso del Campus.'
                 : 'La página solicitada no existe o ya no está disponible en EDMA Campus.' }}
         </p>
         <a href="{{ auth('campus')->check() ? route('campus.inicio') : route('campus.login') }}">

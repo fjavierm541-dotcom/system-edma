@@ -27,7 +27,8 @@
     <div class="portal-wrapper" id="portalWrapper">
 
         {{-- Menú lateral --}}
-        <x-portal.sidebar />
+        @php($navegacion = \App\Services\Portal\AccesoPortal::navegacion(request()))
+        <x-portal.sidebar :navegacion="$navegacion" />
 
         {{-- Fondo móvil para cerrar el sidebar --}}
         <div
@@ -39,7 +40,7 @@
         <div class="portal-main">
 
             {{-- Barra superior --}}
-            <x-portal.navbar />
+            <x-portal.navbar :navegacion="$navegacion" />
 
             <main class="portal-content">
 

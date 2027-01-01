@@ -3,12 +3,10 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Services\Portal\AccesoPortal;
+use App\Services\Seguridad\SesionInstitucional;
 use App\Services\Seguridad\NormalizarCodigoEdmaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class LoginController extends Controller
@@ -30,37 +28,18 @@ class LoginController extends Controller
             'password.required' => 'Ingrese su contraseña.',
         ]);
 
-        if (! Auth::guard('web')->attemptWhen([
+        app(SesionInstitucional::class)->ingresar('web', [
             'username' => $normalizador->ejecutar($credentials['username']),
             'password' => $credentials['password'],
             'activo' => true,
-        ], fn ($usuario) => AccesoPortal::inicio($usuario) !== null)) {
-            throw ValidationException::withMessages([
-                'username' => 'El código EDMA o la contraseña son incorrectos.',
-            ]);
-        }
-
-        $request->session()->regenerate();
-
-        $user = Auth::guard('web')->user();
-
-        $user->update([
-            'ultimo_acceso_at' => now(),
         ]);
-
-        $request->session()->put('password_hash_web', $user->getAuthPassword());
 
         return redirect()->intended(route('portal.inicio'));
     }
 
     public function destroy(Request $request): RedirectResponse
     {
-        Auth::guard('web')->logout();
-        $request->session()->forget('password_hash_web');
-
-        // Rotar la sesión preserva la autenticación del guard Campus.
-        $request->session()->regenerate();
-        $request->session()->regenerateToken();
+        app(SesionInstitucional::class)->salir('web');
 
         return redirect()
             ->route('login')

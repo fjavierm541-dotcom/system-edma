@@ -9,7 +9,7 @@ class StorePagoEstudianteRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->tieneRol('Estudiante')
+        return \App\Services\Seguridad\PermisosSesion::permite($this->user(), 'Estudiante')
             ?? false;
     }
 

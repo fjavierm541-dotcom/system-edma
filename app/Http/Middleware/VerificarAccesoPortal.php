@@ -12,25 +12,10 @@ final class VerificarAccesoPortal
 {
     public function handle(Request $request, Closure $next): Response
     {
-        // credential.current:web ya actualizó la cuenta desde la base.
-        $guard = Auth::guard('web');
-        $inicio = AccesoPortal::inicio($guard->user());
+        $inicio = AccesoPortal::inicio(Auth::guard('web')->user());
+        abort_unless($inicio, 403);
+        $request->attributes->set('portal.inicio', $inicio);
 
-        if ($inicio !== null) {
-            $request->attributes->set('portal.inicio', $inicio);
-
-            return $next($request);
-        }
-
-        // La sesión Laravel también puede contener una identidad de Campus.
-        $guard->logoutCurrentDevice();
-        $request->session()->forget(['password_hash_web', 'url.intended']);
-        $request->session()->regenerate();
-
-        $mensaje = 'Tu cuenta ya no tiene acceso al Portal EDMA. Comunícate con Administración.';
-
-        return $request->expectsJson()
-            ? response()->json(['message' => $mensaje], 401)
-            : redirect()->route('login')->with('error', $mensaje);
+        return $next($request);
     }
 }

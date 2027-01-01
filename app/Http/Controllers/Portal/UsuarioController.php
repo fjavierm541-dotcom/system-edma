@@ -604,8 +604,7 @@ public function store(
                 'codigo' =>
                     $codigo,
 
-                'password_temporal' =>
-                    $passwordTemporal,
+                'password_temporal' => encrypt($passwordTemporal),
             ];
         }
     );
@@ -640,9 +639,9 @@ public function store(
         );
     }
 
-    $usuario->update([
-        'activo' => ! $usuario->activo,
-    ]);
+    $request->validate(['activo' => ['required', 'boolean']]);
+    $usuario = User::query()->lockForUpdate()->findOrFail($usuario->id);
+    $usuario->update(['activo' => $request->boolean('activo')]);
 
     $mensaje = $usuario->activo
         ? 'La cuenta de usuario ha sido activada correctamente.'
@@ -657,24 +656,27 @@ public function restablecerPassword(
     User $usuario,
     GenerarPasswordTemporalService $generadorPassword
 ) {
+    abort_if($request->user()->is($usuario), 403, 'Para su propia cuenta, utilice la opción de cambiar contraseña.');
+
     try {
 
-        $passwordTemporal = $generadorPassword->generar();
+        $datos = DB::transaction(function () use ($usuario, $generadorPassword) {
+            $cuenta = User::query()->lockForUpdate()->findOrFail($usuario->id);
+            $temporal = $generadorPassword->generar();
+            if (! $cuenta->update(['password' => $temporal, 'debe_cambiar_password' => true])) {
+                throw new \RuntimeException('Actualización cancelada.');
+            }
 
-        $usuario->update([
-            'password' => $passwordTemporal,
-            'debe_cambiar_password' => true,
-        ]);
+            return ['password_temporal' => encrypt($temporal), 'usuario_password_temporal' => $cuenta->username];
+        });
 
-        return back()->with([
-            'password_temporal' => $passwordTemporal,
-            'usuario_password_temporal' => $usuario->username,
+        return back()->with($datos + [
             'modal_tipo' => 'password_generado',
         ]);
 
     } catch (\Throwable $e) {
 
-        report($e);
+        logger()->error('Falló el restablecimiento de contraseña.', ['tipo' => $e::class]);
 
         return back()->with([
             'modal_tipo' => 'error',

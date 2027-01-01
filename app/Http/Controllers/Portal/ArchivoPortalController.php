@@ -18,9 +18,9 @@ class ArchivoPortalController extends Controller
         abort_unless($usuario?->activo, 403);
 
         $propia = (int) $usuario->persona_id === $persona->id
-            && (($usuario->tieneRolActivo('Estudiante') && $persona->estudiante()->exists())
-                || ($usuario->tieneRolActivo('Docente') && $persona->empleado?->docente));
-        abort_unless($usuario->tieneRolActivo('Administrador') || $propia, 403);
+            && ((\App\Services\Seguridad\PermisosSesion::permite($usuario, 'Estudiante') && $persona->estudiante()->exists())
+                || (\App\Services\Seguridad\PermisosSesion::permite($usuario, 'Docente') && $persona->empleado?->docente));
+        abort_unless(\App\Services\Seguridad\PermisosSesion::permite($usuario, 'Administrador') || $propia, 403);
         abort_unless(filled($persona->foto_perfil), 404);
 
         return ArchivoPortal::Fotografia->responder($persona->foto_perfil, 'fotografia');
@@ -29,7 +29,7 @@ class ArchivoPortalController extends Controller
     public function comprobante(Request $request, Pago $pago, ComprobantePago $comprobante): StreamedResponse
     {
         $usuario = $request->user('web');
-        abort_unless($usuario?->activo && $usuario->tieneRolActivo('Administrador'), 403);
+        abort_unless($usuario?->activo && \App\Services\Seguridad\PermisosSesion::permite($usuario, 'Administrador'), 403);
         abort_unless((int) $comprobante->pago_id === $pago->id, 404);
 
         return ArchivoPortal::Comprobante->responder(

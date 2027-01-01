@@ -152,11 +152,32 @@ Se comprobó el inventario de middleware de las rutas y una selección de petici
 
 ### P01.3-B · Sesiones, revocación y cambios de permisos
 
-#### 30 de diciembre de 2026 · Esquema aplicado, funcionalidad pendiente
+#### 30 de diciembre de 2026 · Implementación funcional coordinada, cierre aprobado el 31 de diciembre
 
 - [x] Estructura aprobada y validada en testing con tres pruebas y 104 aserciones. Aplicada en system_edma con respaldo previo y lote 11. Inventario final de 84 tablas, 91 migraciones, 887 columnas y 157 FK, sin pendientes. Se conservaron las 475 filas previas, incluidas las nueve asignaciones. [Diccionario y reversión](PORTAL-P01.3-B-DISENO-BD.md).
-- [ ] Implementar la revocación funcional en una transición coordinada de Portal y Campus. Un vínculo por guard autenticado. [Reglas y plan](PORTAL-P01.3-B.md).
-- [ ] Validar por separado concurrencia, rotación, reautenticación y regresión de ambos sistemas antes de cerrar B.
+- [x] Integrar versiones, permisos efectivos, evidencias, vínculos, rotación y bloqueo de sesiones de los dos guards. [Controles, limpieza y transición](PORTAL-P01.3-B.md).
+- [x] Pruebas focalizadas B-T01 a B-T21 por escenarios, incluidos dos clientes simulados, reautenticación, cambios globales y de asignación, reversión transaccional, archivos privados y continuidad entre guards. La prueba de fotografía vuelve a cargar el estado de la cuenta antes de reactivarla. La prueba de Campus exige cierre del guard para la identidad sin concesiones habilitadas.
+- [ ] Completar validación con navegadores reales, procesos, carga y almacenamiento compartido antes de publicar.
+
+| Ejecución final | Satisfactorias | Aserciones |
+| --- | ---: | ---: |
+| PortalAccesoTest | 23/23 | 1122 |
+| CampusAutenticacionIndependienteTest | 6/6 | 273 |
+| PortalArchivosPrivadosTest | 16/17 | 700 |
+| BolsaTalentoTest | 11/11 | 371 |
+| CampusAulasInfraestructuraTest, selección contextual | 5/5 | 233 |
+| Total | 61/62 | 2699 |
+
+Solo falla ERR-24, solicitud de adulto sin responsable en CrearSolicitudInscripcionService, línea 555. Sin cambios en esa prueba. MySQL system_edma_testing, cuenta exclusiva y denegación 1142 en desarrollo. Se mantuvieron 84 tablas y 91 filas con iguales recuentos por tabla. Los 39 archivos originales conservaron su huella agregada. Se usaron transacciones reversibles y almacenamiento temporal aislado.
+
+**B-T22 a B-T35.** B-T25 y B-T26 comprobados localmente con sesiones de archivos. Un segundo proceso leyó el archivo antes de la salida y volvió a escribirlo después. La solicitud con la copia antigua recibió 401 sin nueva cookie, no se crearon vínculos y Campus conservó su acceso con el identificador vigente. B-T24 parcial, sin dos peticiones HTTP simultáneas completas. B-T27 reprodujo la validación CSRF real en una petición de prueba, con respuesta 419 y sin escritura. B-T22 y B-T23 pendientes en navegadores y dispositivos físicos. B-T28 a B-T35 pendientes de instalación aislada equivalente para reinicios, pérdida de caché o sesión, nodos múltiples, interrupciones de rotación, carrera entre revocación y operación sensible, carga de fotografías y tiempos de bloqueo. También queda validar el orden de llegada de respuestas en navegadores y el vencimiento del bloqueo bajo carga.
+
+**Cierre técnico aprobado el 31 de diciembre de 2026.** Cada guard admite 120 minutos de inactividad renovable mediante actividad legítima y 720 minutos absolutos desde su ingreso. Las rotaciones conservan los plazos. [Detalle de la política](PORTAL-P01.3-B.md).
+
+- [ ] Validar concurrencia y configuración definitiva de bloqueos compartidos en infraestructura equivalente a producción.
+- [ ] Programar la limpieza periódica de vínculos vencidos. Continúa disponible el comando manual por lotes.
+- [ ] Resolver la retirada o protección de Sanctum y GET /api/user con autorización independiente.
+- [ ] Prevenir actualizaciones masivas y SQL directo que omitan el versionado. Mantener las escrituras de seguridad mediante instancias Eloquent y controlar escritores externos.
 
 #### Antecedentes del 29 de diciembre de 2026
 
@@ -166,4 +187,45 @@ Diagnóstico y diseño completados. Implementación pendiente de autorización. 
 - [Evaluación estructural original](PORTAL-P01.3-B-DISENO-BD.md). Se estudiaron las versiones por cuenta y rol, role_user.id y la necesidad del vínculo persistente. La decisión del 30 de diciembre resuelve esta evaluación.
 - Sanctum permanece intacto. No se identificó dependencia interna de GET /api/user, emisión explícita ni tokens en desarrollo. Confirmar consumidores externos antes de decidir su retirada o protección.
 - P01.3-D debe revisar el tratamiento formal de usted en mensajes de acceso y conservar la respuesta genérica de autenticación. Se propone «Su cuenta ya no tiene acceso al Portal EDMA. Comuníquese con Administración».
-- Continúan pendientes la aprobación del diseño, la evaluación independiente de base de datos, la autorización de los componentes compartidos y las pruebas aisladas y de infraestructura. No se inició P01.3-C ni fases posteriores.
+- Las autorizaciones de diseño, estructura y desarrollo indicadas como pendientes en este diagnóstico se resolvieron posteriormente. Las pruebas de infraestructura siguen abiertas.
+
+### P01.3-C · 31 de diciembre de 2026 · Cierre técnico aprobado
+
+- [x] Cambio voluntario con clave actual verificada bajo bloqueo, nueva clave y confirmación. Mínimo de ocho caracteres, mayúscula, minúscula, número y símbolo permitido. Se rechaza reutilizar la clave. Los dos formularios distinguen la situación real, permiten mostrar y ocultar campos y conservan la confirmación tras redirigir.
+- [x] Cambio obligatorio de contraseña temporal con autenticación vigente. Se revisaron creación y aprobación de solicitudes, que ya activan debe_cambiar_password. Se preserva el bloqueo de las funciones protegidas hasta completar el cambio.
+- [x] Restablecimiento por administrador efectivo sobre otra cuenta, generación con random_int, hash en la cuenta, transacción y versión renovada. Para su propia cuenta se exige el flujo voluntario. La clave temporal de alta, aprobación o restablecimiento viaja cifrada en la sesión flash hasta la presentación administrativa. La presentación completa se mantiene para P01.4.
+- [x] ERR-20 resuelto. Eliminado withInput en el rechazo de reutilización. Se mantienen las exclusiones de current_password, password y password_confirmation en la validación. No se repueblan claves. Se excluyen detalles de fallos inesperados y se impide almacenar en caché las vistas de credenciales.
+- [x] La rotación conserva plazos y otras identidades. La versión revoca las demás autenticaciones de la misma cuenta. El guard que cambia su clave conserva la evidencia renovada.
+
+**Regresión focalizada final.** PortalAccesoTest 29/29 con 1460 aserciones y CampusAutenticacionIndependienteTest 6/6 con 273. Total de 35/35 y 1733 aserciones. Reloj simulado a los 119, 120, 719 y 720 minutos, actividad sostenida, sondeos, rotación, independencia, revocación, errores de validación y reversión tras fallos de escritura. MySQL system_edma_testing, edma_testing, desarrollo denegado con 1142, transacciones reversibles y almacenamiento temporal. Recuentos iguales en las 84 tablas y huella agregada sin cambios en los 39 archivos originales. Altas y aprobaciones revisadas en código sin ejecutar los flujos académicos. ERR-24 permanece abierto sin nueva ejecución.
+
+**Por evaluar.** Avisos previos, protección de borradores y compatibilidad de cabeceras de navegación en navegadores móviles y proxies. No reenviar operaciones ni modificar los temporizadores, intentos o respuestas guardadas al reautenticar.
+
+### P01.3-D · Coherencia de permisos, controladores, menús y perfiles
+
+Inicio autorizado. Se mantienen pendientes las verificaciones de infraestructura registradas en P01.3-B.
+
+<details>
+<summary>Archivos de implementación y pruebas de P01.3-C</summary>
+
+- `app/Exceptions/Handler.php`
+- `app/Http/Controllers/Auth/CambiarPasswordController.php`
+- `app/Http/Controllers/Campus/Auth/CambiarPasswordCampusController.php`
+- `app/Http/Controllers/Portal/InicioPortalController.php`
+- `app/Http/Controllers/Portal/SolicitudInscripcionController.php`
+- `app/Http/Controllers/Portal/UsuarioController.php`
+- `app/Http/Middleware/IniciarSesionCoordinada.php`
+- `app/Http/Middleware/VerificarCredencialVigente.php`
+- `app/Http/Requests/CambiarPasswordRequest.php`
+- `app/Services/Seguridad/SesionInstitucional.php`
+- `config/session.php`
+- `resources/views/auth/cambiar-password.blade.php`
+- `resources/views/auth/campos-password.blade.php`
+- `resources/views/campus/auth/cambiar-password.blade.php`
+- `resources/views/portal/solicitudes-inscripcion/show.blade.php`
+- `resources/views/portal/usuarios/create.blade.php`
+- `resources/views/portal/usuarios/index.blade.php`
+- `tests/Feature/CampusAutenticacionIndependienteTest.php`
+- `tests/Feature/PortalAccesoTest.php`
+
+</details>

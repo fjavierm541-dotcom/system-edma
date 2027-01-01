@@ -213,3 +213,13 @@ Asignaciones cuenta acciones pendientes según el rol. Calendario indica activid
 
 - 16.15. En Reportes, el docente puede descargar calificaciones internas y asistencia en Excel y PDF. Se conserva el CSV autorizado. La asistencia se filtra por fecha local de inicio, con extremos inclusivos. Los totales por matrícula solo consideran sesiones registradas. Tardanzas y ausencias justificadas están incluidas respectivamente en asistencias y ausencias. Las calificaciones internas no se trasladan al registro oficial.
 - 16.16. En Asistencia, el docente de un aula activa puede previsualizar los turnos activos del grupo, excluir fechas no lectivas y confirmar la selección. Se vuelven a consultar permisos, fechas, horarios y conflictos bajo bloqueo transaccional. Se conservan las sesiones previas, la creación manual y la exclusión del calendario. El listado queda pendiente de registro.
+
+## 30 de diciembre de 2026 · P01.3-B · Vigencia compartida
+
+Portal y Campus mantienen cuentas y evidencias por guard dentro de una sesión física común. Las versiones de cuenta y rol y el id de asignación acotan los permisos obtenidos en el ingreso. Cada guard requiere su vínculo HMAC vigente. Al rotar la sesión se coordinan ambos vínculos sin ampliar su vigencia. Los cambios de contraseña invalidan las credenciales previas de la cuenta. Los formularios con CSRF anterior requieren recarga sin reenvío automático. Se mantienen los permisos académicos, la pertenencia y las reglas de negocio. Véanse [implementación y límites](PORTAL-P01.3-B.md) y [validaciones pendientes](PORTAL-EDMA.md).
+
+## 31 de diciembre de 2026 · Duración y cambio de contraseña
+
+Se aprueba el cierre técnico de P01.3-B. Cada ingreso en Campus o Portal admite 120 minutos de inactividad renovable y 720 minutos absolutos sin prórroga. La actividad de un guard deja intacto al otro. Rotar conserva ambos plazos. La navegación interactiva y los guardados de respuestas y notas en lote pueden renovar la inactividad. Los sondeos no la renuevan. El vencimiento exige nuevo ingreso sin reenvíos automáticos. Se conservan tiempos, intentos y respuestas académicas.
+
+P01.3-C exige la contraseña actual en el cambio voluntario. La autenticación temporal vigente basta para el obligatorio. Al cambiar, solo continúa la autenticación autorizada de esa cuenta. Una identidad distinta conserva su acceso. Se mantienen pendientes la validación de infraestructura y la evaluación de avisos y protección de borradores sin prorrogar exámenes. [Política y transición](PORTAL-P01.3-B.md).

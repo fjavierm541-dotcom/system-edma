@@ -242,7 +242,7 @@ class CalificacionesDocenteController extends Controller
 
         abort_unless(
             $user
-            && $user->tieneRol('Docente'),
+            && \App\Services\Seguridad\PermisosSesion::permite($user, 'Docente'),
             403
         );
 

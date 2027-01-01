@@ -104,6 +104,119 @@ class PortalArchivosPrivadosTest extends TestCase
         return $usuario;
     }
 
+    private function comprobarPerfil(string $url): string
+    {
+        $html = $this->get($url)->assertOk()->getContent();
+        foreach (['aside', 'header'] as $elemento) {
+            $this->assertSame(1, preg_match("~<{$elemento}\\b.*?</$elemento>~s", $html, $partes));
+            $this->assertStringContainsString('href="'.$url.'"', $partes[0]);
+            $this->assertSame(1, substr_count($partes[0], route('password.change.edit')));
+        }
+
+        return $html;
+    }
+
+    public function test_p013d_perfiles_del_area_y_permisos_efectivos(): void
+    {
+        [, $nivel] = $this->curso();
+        $usuario = $this->alumno($nivel);
+        $empleado = DB::table('empleados')->insertGetId([
+            'persona_id' => $usuario->persona_id, 'codigo_empleado' => Str::random(12), 'fecha_ingreso' => now(),
+        ]);
+        DB::table('docentes')->insert([
+            'empleado_id' => $empleado, 'codigo_docente' => Str::random(12), 'fecha_inicio_docencia' => now(),
+        ]);
+        $propio = route('portal.mi-perfil.index');
+        $docente = route('portal.docente.mi-perfil.index');
+        $admin = route('portal.personas.show', $usuario->persona_id);
+        $this->actingAs($usuario);
+        $roles = [];
+        foreach (['Docente', 'Administrador'] as $nombre) {
+            $roles[$nombre] = DB::table('roles')->insertGetId(['nombre' => $nombre, 'activo' => true]);
+            $usuario->roles()->attach($roles[$nombre]);
+        }
+
+        $html = $this->comprobarPerfil($propio);
+        foreach ([$docente, $admin, route('portal.usuarios.index'), route('portal.talento.index')] as $url) {
+            $this->assertStringNotContainsString('href="'.$url.'"', $html);
+            $this->get($url)->assertForbidden()->assertSee('No tiene permiso')->assertDontSee('Middleware');
+        }
+
+        $this->actingAs($usuario);
+        $this->get('/portal')->assertRedirect(route('portal.admin.inicio'));
+        DB::enableQueryLog();
+        $html = $this->comprobarPerfil($docente);
+        $consultas = collect(DB::getQueryLog())->pluck('query');
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+        $this->assertCount(1, $consultas->filter(fn ($sql) => str_contains($sql, 'role_user')));
+        $this->assertStringContainsString(route('portal.talento.index'), $html);
+        $this->comprobarPerfil($admin);
+        $this->comprobarPerfil($propio);
+
+        $usuario->roles()->detach($roles['Administrador']);
+        $this->getJson($admin)->assertForbidden()->assertJsonStructure(['message']);
+        $html = $this->comprobarPerfil($docente);
+        $this->assertStringNotContainsString(route('portal.talento.index'), $html);
+        DB::table('roles')->where('id', $roles['Docente'])->update(['activo' => false]);
+        $this->get($docente)->assertForbidden();
+        $this->assertStringNotContainsString($docente, $this->comprobarPerfil($propio));
+        $this->get('/portal')->assertRedirect(route('portal.estudiante.inicio'));
+    }
+
+    public function test_p013d_perfiles_individuales_y_expediente_ausente(): void
+    {
+        $admin = $this->usuario('Administrador');
+        $this->actingAs($admin);
+        $this->comprobarPerfil(route('portal.personas.show', $admin->persona_id));
+        $docente = $this->usuario('Docente');
+        $this->actingAs($docente);
+        $this->get(route('portal.docente.mi-perfil.index'))->assertForbidden()->assertSee('Comuníquese con Administración');
+        $id = DB::table('empleados')->insertGetId([
+            'persona_id' => $docente->persona_id, 'codigo_empleado' => Str::random(12), 'fecha_ingreso' => now(),
+        ]);
+        DB::table('docentes')->insert([
+            'empleado_id' => $id, 'codigo_docente' => Str::random(12), 'fecha_inicio_docencia' => now(),
+        ]);
+        $html = $this->comprobarPerfil(route('portal.docente.mi-perfil.index'));
+        $this->assertStringNotContainsString(route('portal.usuarios.index'), $html);
+        $this->assertStringNotContainsString(route('portal.mi-perfil.index'), $html);
+    }
+
+    public function test_p013d_actividad_html_formularios_y_recursos(): void
+    {
+        $this->freezeTime();
+        $admin = $this->usuario('Administrador');
+        $docente = $this->usuario('Docente');
+        $this->actingAs($admin)->actingAs($docente, 'campus');
+        $limite = session('edma.web.limite');
+        $antes = DB::table('vinculos_sesion')->orderBy('id')->pluck('expira_en')->all();
+        $this->travel(15)->minutes();
+        $html = ['Accept' => 'text/html,application/xhtml+xml', 'User-Agent' => 'Mozilla/5.0 (Mobile)'];
+        $perfil = route('portal.personas.show', $admin->persona_id);
+        foreach ([
+            ['X-Requested-With' => 'XMLHttpRequest'], ['Sec-Purpose' => 'prefetch'],
+            ['Sec-Fetch-Mode' => 'cors'], ['Sec-Fetch-Dest' => 'image'], ['Accept' => '*/*'],
+        ] as $headers) {
+            $this->get($perfil, $headers + $html)->assertOk();
+        }
+        $admin->persona->update(['foto_perfil' => ArchivoPortal::Fotografia->guardar(
+            UploadedFile::fake()->createWithContent('foto.png', $this->png()), 'personas/fotografias'
+        )]);
+        $this->get(route('portal.personas.fotografia', $admin->persona_id), $html)->assertOk();
+        $this->assertSame($antes, DB::table('vinculos_sesion')->orderBy('id')->pluck('expira_en')->all());
+        $this->get($perfil, $html)->assertOk();
+        $vence = fn () => DB::table('vinculos_sesion')->orderBy('id')->first()->expira_en;
+        $this->assertSame(now()->addMinutes(120)->format('Y-m-d H:i:s.u'), $vence());
+        $this->travel(10)->minutes();
+        $this->patch(route('portal.usuarios.cambiar-estado', $docente), [
+            'activo' => true, '_token' => session()->token(),
+        ], $html)->assertRedirect();
+        $this->assertSame(now()->addMinutes(120)->format('Y-m-d H:i:s.u'), $vence());
+        $this->assertSame($limite, session('edma.web.limite'));
+        $this->assertSame($antes[1], DB::table('vinculos_sesion')->orderByDesc('id')->first()->expira_en);
+    }
+
     private function verificarPrivado(string $disco, string $ruta): void
     {
         Storage::disk($disco)->assertExists($ruta);
@@ -262,7 +375,7 @@ class PortalArchivosPrivadosTest extends TestCase
         DB::table('users')->where('id', $admin->id)->update(['activo' => false]);
         $this->get($url)->assertRedirect(route('login'))->assertSessionMissing('password_hash_web');
         $this->assertGuest('web');
-        $admin->update(['activo' => true]);
+        $admin->refresh()->update(['activo' => true]);
         $this->actingAs($admin)->get($url)->assertOk();
         DB::table('roles')->where('id', $admin->roles()->sole()->id)->update(['activo' => false]);
         $this->getJson($url)->assertUnauthorized()->assertSessionMissing('password_hash_web');

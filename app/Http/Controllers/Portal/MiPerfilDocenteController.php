@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
-use App\Models\Docente;
 use App\Models\FormacionAcademica;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -18,7 +17,7 @@ class MiPerfilDocenteController extends Controller
 
         abort_unless(
             $user
-            && $user->tieneRol('Docente'),
+            && \App\Services\Seguridad\PermisosSesion::permite($user, 'Docente'),
             403
         );
 
@@ -47,23 +46,7 @@ class MiPerfilDocenteController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $docente =
-            Docente::query()
-                ->whereHas(
-                    'empleado',
-                    function ($query) use (
-                        $persona
-                    ): void {
-                        $query->where(
-                            'persona_id',
-                            $persona->id
-                        );
-                    }
-                )
-                ->with([
-                    'empleado.persona',
-                ])
-                ->first();
+        $docente = $persona->empleado?->docente;
 
         abort_unless(
             $docente,

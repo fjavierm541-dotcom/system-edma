@@ -8,7 +8,7 @@ class StoreMatriculaRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->tieneRol('Estudiante') ?? false;
+        return \App\Services\Seguridad\PermisosSesion::permite($this->user(), 'Estudiante') ?? false;
     }
 
     public function rules(): array

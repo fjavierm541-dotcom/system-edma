@@ -3,77 +3,26 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CambiarPasswordRequest;
+use App\Services\Seguridad\SesionInstitucional;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\View\View;
 
 class CambiarPasswordController extends Controller
 {
-    /**
-     * Mostrar formulario para establecer una nueva contraseña.
-     */
-    public function edit()
+    public function edit(Request $request): View
     {
-        return view('auth.cambiar-password');
+        return view('auth.cambiar-password', [
+            'temporal' => $request->user('web')->debe_cambiar_password,
+        ]);
     }
 
-    /**
-     * Guardar la nueva contraseña personal.
-     */
-   public function update(Request $request)
-{
-    $request->validate([
-        'password' => [
-            'required',
-            'string',
-            'min:8',
-            'confirmed',
-            'regex:/[a-z]/',
-            'regex:/[A-Z]/',
-            'regex:/[0-9]/',
-            'regex:/[@$!%*?&.#_\-]/',
-        ],
-    ], [
-        'password.required' =>
-            'Ingrese una nueva contraseña.',
+    public function update(CambiarPasswordRequest $request, SesionInstitucional $sesiones): RedirectResponse
+    {
+        $sesiones->cambiarClave('web', $request->validated('password'), $request->validated('current_password'));
 
-        'password.min' =>
-            'La contraseña debe contener al menos 8 caracteres.',
-
-        'password.confirmed' =>
-            'Las contraseñas ingresadas no coinciden.',
-
-        'password.regex' =>
-            'La contraseña debe incluir al menos una letra mayúscula, una letra minúscula, un número y un carácter especial.',
-    ]);
-
-    $user = $request->user();
-
-    $nuevaPassword = (string) $request->input('password');
-
-    if (
-        Hash::check(
-            $nuevaPassword,
-            $user->getAuthPassword()
-        )
-    ) {
-        return back()
-            ->withInput()
-            ->withErrors([
-                'password' =>
-                    'La nueva contraseña debe ser diferente a la contraseña que está utilizando actualmente.',
-            ]);
+        return redirect()->route('portal.inicio')
+            ->with('success', 'Su contraseña se actualizó correctamente.');
     }
-
-    $user->update([
-        'password' => $nuevaPassword,
-        'debe_cambiar_password' => false,
-    ]);
-
-    return redirect()
-        ->route('portal.inicio')
-        ->with(
-            'success',
-            'Su contraseña ha sido actualizada correctamente.'
-        );
-}
 }

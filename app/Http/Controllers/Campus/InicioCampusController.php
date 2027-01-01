@@ -18,7 +18,7 @@ class InicioCampusController extends Controller
         $user = $request->user('campus');
         abort_unless($user, 403);
 
-        if ($user->tieneRolActivo('Docente')) {
+        if (\App\Services\Seguridad\PermisosSesion::permite($user, 'Docente', 'campus')) {
             $user->loadMissing('persona');
 
             return view('campus.docente.inicio', [
@@ -27,7 +27,7 @@ class InicioCampusController extends Controller
             ]);
         }
 
-        if ($user->tieneRolActivo('Estudiante')) {
+        if (\App\Services\Seguridad\PermisosSesion::permite($user, 'Estudiante', 'campus')) {
             $user->loadMissing('persona');
             $nombres = collect([
                 $user->persona?->primer_nombre,

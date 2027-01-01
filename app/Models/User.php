@@ -14,6 +14,10 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
+    use \App\Models\Concerns\VersionaSeguridad;
+
+    private const CAMPOS_SEGURIDAD = ['activo', 'password'];
+    private const VERSION_SEGURIDAD = 'version_sesion';
 
     protected $fillable = [
         'persona_id',

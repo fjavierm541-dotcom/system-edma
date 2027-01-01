@@ -28,7 +28,7 @@ class CalificacionesAdminController extends Controller
 
         abort_unless(
             $user
-            && $user->tieneRol('Administrador'),
+            && \App\Services\Seguridad\PermisosSesion::permite($user, 'Administrador'),
             403
         );
 
@@ -60,7 +60,7 @@ class CalificacionesAdminController extends Controller
 
         abort_unless(
             $user
-            && $user->tieneRol('Administrador'),
+            && \App\Services\Seguridad\PermisosSesion::permite($user, 'Administrador'),
             403
         );
 
@@ -135,7 +135,7 @@ class CalificacionesAdminController extends Controller
 
         abort_unless(
             $user
-            && $user->tieneRol('Administrador'),
+            && \App\Services\Seguridad\PermisosSesion::permite($user, 'Administrador'),
             403
         );
 

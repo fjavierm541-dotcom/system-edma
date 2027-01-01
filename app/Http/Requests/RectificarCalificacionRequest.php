@@ -9,7 +9,7 @@ class RectificarCalificacionRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user()
-            && $this->user()->tieneRol('Administrador');
+            && \App\Services\Seguridad\PermisosSesion::permite($this->user(), 'Administrador');
     }
 
     public function rules(): array

@@ -20,7 +20,7 @@ class VerificarRol
         }
 
         foreach ($roles as $rol) {
-            if ($user->tieneRolActivo($rol)) {
+            if (\App\Services\Seguridad\PermisosSesion::permite($user, $rol)) {
                 return $next($request);
             }
         }

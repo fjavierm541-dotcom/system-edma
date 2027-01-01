@@ -9,6 +9,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class Rol extends Model
 {
     use HasFactory;
+    use \App\Models\Concerns\VersionaSeguridad;
+
+    private const CAMPOS_SEGURIDAD = ['activo', 'nombre'];
+    private const VERSION_SEGURIDAD = 'version_autorizacion';
 
     protected $table = 'roles';
 

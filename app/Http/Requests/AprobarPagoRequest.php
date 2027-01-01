@@ -8,9 +8,7 @@ class AprobarPagoRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->tieneRol(
-            'Administrador'
-        ) ?? false;
+        return \App\Services\Seguridad\PermisosSesion::permite($this->user(), 'Administrador') ?? false;
     }
 
     public function rules(): array

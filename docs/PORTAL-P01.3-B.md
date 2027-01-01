@@ -1,6 +1,94 @@
 # Portal EDMA · P01.3-B · Sesiones, revocación y cambios de permisos
 
-## 30 de diciembre de 2026 · Estado vigente
+## 31 de diciembre de 2026 · Cierre técnico y duración aprobada
+
+Portal y Campus aplican 120 minutos de inactividad y un máximo absoluto de 720 minutos por autenticación. En config/session.php, inactividad determina la ventana renovable y lifetime fija el máximo y la duración del contenedor compartido. La cookie debe cubrir el período completo porque las respuestas verificadas ordinarias omiten su reemisión. La duración física de sesión también cambia para visitantes. La cookie por sí sola no acredita vigencia.
+
+Cada ingreso incluye el límite absoluto en los datos autenticados por HMAC de ese guard. El vínculo vence en el menor de los dos plazos. La actualización condicional solo avanza expira_en si sigue vigente la misma huella. No inserta, no acorta ni supera el límite firmado. Al alcanzar cualquiera de los límites se exige ingreso. Las rotaciones conservan ambos plazos. Las evidencias anteriores sin límite requieren reautenticación y la instalación debe ser simultánea.
+
+Se reconoce navegación de documento activada por la persona mediante Sec-Fetch-User, Mode y Dest y guardados efectivos de respuestas y notas en lote. Se excluyen precargas, sondeos, tráfico ordinario de fondo y respuestas con errores de validación. Las cabeceras clasifican actividad y nunca sustituyen autorización. Verificar su llegada por HTTPS y proxy en navegadores reales. Sin esas señales la navegación no renueva. Escribir sin contactar al servidor tampoco renueva.
+
+El [seguimiento B-T22 a B-T35 y P01.3-C](PORTAL-EDMA.md) distingue pruebas locales y requisitos de infraestructura. El cierre técnico no autoriza producción.
+
+## 30 de diciembre de 2026 · Implementación funcional coordinada
+
+Se integró la revocación en Portal y Campus utilizando las tres ampliaciones ya aplicadas. La activación operativa requiere transición conjunta y validación en infraestructura equivalente. Las descripciones de diagnóstico y del estado estructural previo se mantienen como antecedentes. [Resultados y seguimiento](PORTAL-EDMA.md).
+
+### Controles implementados
+
+- El ingreso exige credenciales válidas, cuenta activa y rol habilitado. SesionInstitucional vuelve a comprobar la credencial y versión bajo bloqueo antes de emitir. Solo ese proceso crea un vínculo. Las sesiones heredadas sin evidencia deben volver a identificarse. Remember Me permanece sin habilitar.
+- El identificador compartido, el guard, la cuenta, su versión y las tuplas de roles quedan ligados mediante HMAC-SHA256 binario. Se deriva en memoria una clave de propósito separado por guard desde la clave de cifrado de Laravel mediante HKDF. No hay claves en el código ni nuevas variables de entorno. Rotar la clave institucional invalida los vínculos. Todos los nodos deben coincidir en clave y formato.
+- Cada vínculo recibe un límite absoluto al ingresar. La política del 31 de diciembre sustituye el límite provisional. Rotar no renueva ese plazo. Las salidas vencen solo el vínculo local correspondiente. El comando manual `php artisan edma:vinculos-expirados` solo cuenta. La opción `--aplicar` retira como máximo 500 filas vencidas por ejecución. Sin programación automática. No se ejecutó la eliminación sobre datos existentes.
+- VersionaSeguridad serializa los cambios efectivos de estado, contraseña y nombre de rol con bloqueo de fila y transacción. Solo usar escrituras de instancia Eloquent para estas mutaciones. Las actualizaciones masivas, SQL directo o restauraciones de filas externas omiten este mecanismo. La reasignación debe crear una nueva fila de role_user.
+- La autorización compara cuenta, marca de clave, versión, id y vigencia del rol, id de asignación y vínculo. PermisosSesion comparte el resultado exclusivamente en la petición y por usuario y guard. Se preservan los controles contextuales. Las escrituras protegidas mantienen el bloqueo de usuario, asignaciones, roles y vínculo dentro de la transacción. Las lecturas vuelven a comprobar la vigencia del vínculo antes de guardar la respuesta.
+- IniciarSesionCoordinada utiliza bloqueo nativo en las rutas web, con espera máxima de 10 segundos y concesión de 120 segundos. Ante contención agotada se responde 409. Se suprime la publicación de cookies anteriores en respuestas ordinarias verificadas. Una actualización condicional de la huella protege la rotación. Una escritura de archivo rezagada no puede recrear el vínculo en MySQL. Un formulario con CSRF obsoleto recibe 419 sin reenvío automático.
+
+### Transición pendiente
+
+Actualizar juntos todos los nodos, sin mezclar versiones, y comunicar el nuevo ingreso. Validar el almacén compartido de sesiones y bloqueos, reloj, tiempos de espera, protección de claves, cookies HTTPS y carga de imágenes. Un fallo entre MySQL y el guardado de sesión puede exigir reautenticación. No hay atomicidad distribuida entre base, archivos y navegador. No se ha cambiado la configuración de infraestructura. GET /api/user permanece fuera de este mecanismo, pendiente de decisión específica.
+
+<details>
+<summary>Archivos de implementación y pruebas de P01.3-B</summary>
+
+- `app/Console/Commands/DepurarVinculosSesion.php`
+- `app/Exceptions/Handler.php`
+- `app/Http/Controllers/Auth/CambiarPasswordController.php`
+- `app/Http/Controllers/Auth/LoginController.php`
+- `app/Http/Controllers/Campus/Auth/CambiarPasswordCampusController.php`
+- `app/Http/Controllers/Campus/Auth/LoginCampusController.php`
+- `app/Http/Controllers/Campus/InicioCampusController.php`
+- `app/Http/Controllers/Portal/ArchivoPortalController.php`
+- `app/Http/Controllers/Portal/AulaVirtualAdminController.php`
+- `app/Http/Controllers/Portal/CalificacionesAdminController.php`
+- `app/Http/Controllers/Portal/CalificacionesDocenteController.php`
+- `app/Http/Controllers/Portal/ComprobanteMatriculaController.php`
+- `app/Http/Controllers/Portal/DocumentoPersonaController.php`
+- `app/Http/Controllers/Portal/EstadoCuentaController.php`
+- `app/Http/Controllers/Portal/HistorialAcademicoController.php`
+- `app/Http/Controllers/Portal/InicioDocenteController.php`
+- `app/Http/Controllers/Portal/InicioEstudianteController.php`
+- `app/Http/Controllers/Portal/MiMatriculaController.php`
+- `app/Http/Controllers/Portal/MiPerfilController.php`
+- `app/Http/Controllers/Portal/MiPerfilDocenteController.php`
+- `app/Http/Controllers/Portal/MisGruposDocenteController.php`
+- `app/Http/Controllers/Portal/PagoAdminController.php`
+- `app/Http/Controllers/Portal/PagosEstudianteController.php`
+- `app/Http/Controllers/Portal/SolicitudInscripcionController.php`
+- `app/Http/Controllers/Portal/UsuarioController.php`
+- `app/Http/Kernel.php`
+- `app/Http/Middleware/IniciarSesionCoordinada.php`
+- `app/Http/Middleware/VerificarAccesoPortal.php`
+- `app/Http/Middleware/VerificarCredencialVigente.php`
+- `app/Http/Middleware/VerificarRol.php`
+- `app/Http/Middleware/VerificarRolCampus.php`
+- `app/Http/Requests/AprobarPagoRequest.php`
+- `app/Http/Requests/GuardarCalificacionesGrupoRequest.php`
+- `app/Http/Requests/RechazarPagoRequest.php`
+- `app/Http/Requests/RectificarCalificacionRequest.php`
+- `app/Http/Requests/StoreMatriculaRequest.php`
+- `app/Http/Requests/StorePagoEstudianteRequest.php`
+- `app/Models/Concerns/VersionaSeguridad.php`
+- `app/Models/Rol.php`
+- `app/Models/User.php`
+- `app/Providers/AuthServiceProvider.php`
+- `app/Services/Campus/Aulas/ResolverActorCampusService.php`
+- `app/Services/Portal/AccesoPortal.php`
+- `app/Services/Seguridad/PermisosSesion.php`
+- `app/Services/Seguridad/SesionInstitucional.php`
+- `config/session.php`
+- `resources/views/campus/perfil.blade.php`
+- `resources/views/components/campus/navbar.blade.php`
+- `resources/views/components/portal/navbar.blade.php`
+- `resources/views/components/portal/sidebar.blade.php`
+- `resources/views/portal/usuarios/index.blade.php`
+- `tests/Feature/CampusAutenticacionIndependienteTest.php`
+- `tests/Feature/PortalAccesoTest.php`
+- `tests/Feature/PortalArchivosPrivadosTest.php`
+- `tests/TestCase.php`
+
+</details>
+
+## 30 de diciembre de 2026 · Antecedente estructural
 
 Se aplicó en `system_edma` la [ampliación estructural y su diccionario](PORTAL-P01.3-B-DISENO-BD.md) tras las tres pruebas estructurales superadas en testing con 104 aserciones. **La revocación funcional aún no está implementada.** El diseño aprobado sustituye el vínculo único por navegador por un vínculo independiente por guard autenticado.
 

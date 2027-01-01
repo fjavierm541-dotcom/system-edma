@@ -15,22 +15,12 @@ class VerificarRolCampus
 
         abort_unless($user, 401);
 
-        if (! $user->activo) {
-            Auth::guard('campus')->logout();
-            $request->session()->regenerate();
-            $request->session()->regenerateToken();
-
-            return redirect()
-                ->route('campus.login')
-                ->with('error', 'Tu cuenta está desactivada. Comunícate con Administración.');
-        }
-
         foreach ($roles as $rol) {
-            if ($user->tieneRolActivo($rol)) {
+            if (\App\Services\Seguridad\PermisosSesion::permite($user, $rol, 'campus')) {
                 return $next($request);
             }
         }
 
-        abort(403, 'Tu cuenta no tiene permisos para acceder a esta sección del Campus.');
+        abort(403, 'Su cuenta no tiene permisos para acceder a esta sección del Campus.');
     }
 }

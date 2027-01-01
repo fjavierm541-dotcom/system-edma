@@ -128,8 +128,9 @@ class CampusAutenticacionIndependienteTest extends TestCase
 
         $this->actingAs($administrador, 'campus')
             ->get('/campus-edma')
-            ->assertForbidden()
-            ->assertSee('Acceso no autorizado');
+            ->assertRedirect(route('campus.login'))
+            ->assertSessionHas('error');
+        $this->assertGuest('campus');
 
         $this->actingAs($docente, 'campus')
             ->get('/campus-edma/no-existe')
@@ -309,7 +310,7 @@ class CampusAutenticacionIndependienteTest extends TestCase
         $response->assertRedirect(route('portal.usuarios.index'))
             ->assertSessionHas('password_temporal');
 
-        $passwordTemporal = session('password_temporal');
+        $passwordTemporal = decrypt(session('password_temporal'));
         $this->assertIsString($passwordTemporal);
         $this->assertTrue($docente->fresh()->debe_cambiar_password);
 

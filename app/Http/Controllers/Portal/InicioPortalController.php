@@ -13,6 +13,11 @@ class InicioPortalController extends Controller
         $inicio = $request->attributes->get('portal.inicio');
         abort_unless($inicio, 403);
 
+        // Conservar la confirmación hasta la vista del rol tras esta redirección.
+        if ($request->session()->has('success')) {
+            $request->session()->keep('success');
+        }
+
         return redirect()->route($inicio);
     }
 }

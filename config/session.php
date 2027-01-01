@@ -20,6 +20,11 @@ return [
 
     'driver' => env('SESSION_DRIVER', 'file'),
 
+    // Coordinar todo el ciclo de lectura y guardado de la sesión compartida.
+    'block' => true,
+    'block_lock_seconds' => 120,
+    'block_wait_seconds' => 10,
+
     /*
     |--------------------------------------------------------------------------
     | Session Lifetime
@@ -31,7 +36,10 @@ return [
     |
     */
 
-    'lifetime' => env('SESSION_LIFETIME', 120),
+    // El contenedor y su cookie deben cubrir al guard más reciente incluso
+    // cuando las respuestas ordinarias omiten Set-Cookie para evitar carreras.
+    'lifetime' => 720,
+    'inactividad' => 120,
 
     'expire_on_close' => false,
 

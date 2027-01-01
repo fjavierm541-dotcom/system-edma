@@ -16,7 +16,7 @@ class HistorialAcademicoController extends Controller
 
         abort_unless(
             $user
-            && $user->tieneRol('Estudiante'),
+            && \App\Services\Seguridad\PermisosSesion::permite($user, 'Estudiante'),
             403
         );
 

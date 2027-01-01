@@ -46,11 +46,7 @@
                             Establezca una nueva contraseña
                         </h1>
 
-                        <p class="text-muted mb-0">
-                            Está utilizando una contraseña temporal.
-                            Antes de continuar deberá establecer una
-                            contraseña personal.
-                        </p>
+                        <p class="text-muted mb-0">{{ $temporal ? 'Está utilizando una contraseña temporal. Establezca su contraseña personal antes de continuar.' : 'Ingrese su contraseña actual para confirmar el cambio.' }}</p>
 
                     </div>
 
@@ -66,83 +62,7 @@
 
                         @csrf
                         @method('PUT')
-
-
-                        {{-- =================================================
-                             Nueva contraseña
-                             ================================================= --}}
-
-                        <div class="mb-4">
-
-                            <label
-                                for="password"
-                                class="form-label fw-semibold"
-                            >
-                                Nueva contraseña
-                            </label>
-
-                            <input
-                                type="password"
-                                name="password"
-                                id="password"
-                                class="form-control
-                                    @error('password')
-                                        is-invalid
-                                    @enderror"
-                                autocomplete="new-password"
-                                required
-                                autofocus
-                            >
-
-                            @error('password')
-
-                                <div class="invalid-feedback">
-                                    {{ $message }}
-                                </div>
-
-                            @enderror
-
-
-                            <div class="form-text mt-2">
-
-                                Debe contener al menos 8 caracteres,
-                                incluyendo una letra mayúscula,
-                                una letra minúscula, un número y
-                                un carácter especial.
-
-                            </div>
-
-                        </div>
-
-
-                        {{-- =================================================
-                             Confirmar contraseña
-                             ================================================= --}}
-
-                        <div class="mb-4">
-
-                            <label
-                                for="password_confirmation"
-                                class="form-label fw-semibold"
-                            >
-                                Confirmar nueva contraseña
-                            </label>
-
-                            <input
-                                type="password"
-                                name="password_confirmation"
-                                id="password_confirmation"
-                                class="form-control"
-                                autocomplete="new-password"
-                                required
-                            >
-
-                        </div>
-
-
-                        {{-- =================================================
-                             Guardar
-                             ================================================= --}}
+                        @include('auth.campos-password')
 
                         <div class="d-grid">
 

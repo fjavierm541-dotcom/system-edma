@@ -105,7 +105,7 @@ class DocumentoPersonaController extends Controller
         DocumentoPersona $documento
     ): void {
         $usuario = auth('web')->user();
-        abort_unless($usuario?->activo && $usuario->tieneRolActivo('Administrador'), 403);
+        abort_unless($usuario?->activo && \App\Services\Seguridad\PermisosSesion::permite($usuario, 'Administrador'), 403);
         abort_unless(
             $documento->persona_id ===
                 $persona->id,
